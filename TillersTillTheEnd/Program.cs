@@ -10,14 +10,242 @@ namespace Cornerstone
 {
     internal class Program
     {
-        public static void Pause()
+        //[ISSUE 1] the prompt is now centered under the frame that is on screen: frameWidth is the width of that frame
+        //(60 for the section screens, 71 for the portal menus and the authentication box) and leftOffset is where the frame starts
+        public static void Pause(int frameWidth = 60, int leftOffset = 0)
         {
+            string pauseText = "[ PRESS ANY KEY TO CONTINUE ]";
             Console.ForegroundColor = ConsoleColor.DarkGray;
             Console.WriteLine();
-            Console.WriteLine("                 [ PRESS ANY KEY TO CONTINUE ]                ");
+            Console.WriteLine(new string(' ', leftOffset + Math.Max(0, (frameWidth - pauseText.Length) / 2)) + pauseText);
             Console.ResetColor();
             Console.ReadKey(true);
         }
+
+        // ===================== SHARED HELPERS (ADDED) =====================
+
+        //[ISSUE 5/6] one peso format for the whole program. The peso sign cannot be shown by the console code page (it printed as ?), so PHP is used
+        private static string FormatPeso(decimal amount)
+        {
+            return "PHP " + amount.ToString("N2", System.Globalization.CultureInfo.InvariantCulture);
+        }
+
+        //[ISSUE 19] upper limits for numeric inputs. Price and quantity are multiplied together as a decimal, 1,000,000 kg x PHP 100,000 still fits easily.
+        //1,000,000 kg = 1,000 tonnes of stock, 100,000 kg = 100 tonnes which is above any single truck
+        private const double MaxProduceQuantityKg = 1000000;
+        private const decimal MaxPricePerKg = 100000m;
+        private const decimal MaxVehicleCapacityKg = 100000m;
+
+        //false for zero, negatives, NaN, Infinity and anything above the limit (NaN passes a plain "<= 0" check, this one does not)
+        private static bool IsValidQuantity(double value)
+        {
+            return !double.IsNaN(value) && !double.IsInfinity(value) && value > 0 && value <= MaxProduceQuantityKg;
+        }
+
+        private static string QuantityLimitMessage(string what)
+        {
+            return "Invalid " + what + ". Enter a number greater than 0 and at most " + MaxProduceQuantityKg.ToString("N0") + " kg.";
+        }
+
+        //[ISSUE 3] frame helpers. Every row they print has exactly the width of the 60 character frames (card: 58 with a 2 space indent)
+        //and long text is wrapped onto extra rows instead of pushing the right border out
+        private const int FrameTextWidth = 56;
+
+        private static List<string> WrapText(string text, int width)
+        {
+            List<string> rows = new List<string>();
+            string current = "";
+
+            foreach (string word in (text ?? "").Split(' '))
+            {
+                string piece = word;
+
+                while (piece.Length > width)
+                {
+                    if (current.Length > 0)
+                    {
+                        rows.Add(current);
+                        current = "";
+                    }
+                    rows.Add(piece.Substring(0, width));
+                    piece = piece.Substring(width);
+                }
+
+                if (current.Length == 0)
+                {
+                    current = piece;
+                }
+                else if (current.Length + 1 + piece.Length <= width)
+                {
+                    current += " " + piece;
+                }
+                else
+                {
+                    rows.Add(current);
+                    current = piece;
+                }
+            }
+
+            rows.Add(current);
+            return rows;
+        }
+
+        //summaries look like "ID: 1 | Name: x | Price: y": the " | " parts are kept together on a row and only wrapped when one row is too long
+        private static List<string> PackSummary(string summary, int width)
+        {
+            List<string> packed = new List<string>();
+            string current = "";
+
+            foreach (string part in summary.Split(new[] { " | " }, StringSplitOptions.None))
+            {
+                if (current.Length == 0)
+                {
+                    current = part;
+                }
+                else if (current.Length + 3 + part.Length <= width)
+                {
+                    current += " | " + part;
+                }
+                else
+                {
+                    packed.Add(current);
+                    current = part;
+                }
+            }
+            packed.Add(current);
+
+            List<string> rows = new List<string>();
+            foreach (string line in packed)
+            {
+                rows.AddRange(WrapText(line, width));
+            }
+            return rows;
+        }
+
+        private static void WriteFrameRows(string text, ConsoleColor color, string indent = "", int textWidth = FrameTextWidth, bool packSummary = false)
+        {
+            Console.ForegroundColor = color;
+            foreach (string line in text.Split(new[] { "\r\n", "\n" }, StringSplitOptions.None))
+            {
+                List<string> rows = packSummary ? PackSummary(line, textWidth) : WrapText(line, textWidth);
+                foreach (string row in rows)
+                {
+                    Console.WriteLine(indent + "| " + row.PadRight(textWidth) + " |");
+                }
+            }
+            Console.ResetColor();
+        }
+
+        //[ISSUE 13] shared Yes/No confirmation. Returns true only for Y, false for N
+        private static bool ConfirmYesNo(string question)
+        {
+            while (true)
+            {
+                Console.ForegroundColor = ConsoleColor.Yellow;
+                Console.Write("\n  " + question + " ");
+                Console.ForegroundColor = ConsoleColor.Green;
+                Console.Write("(Y/N): ");
+                Console.ResetColor();
+                string answer = (Console.ReadLine() ?? "").Trim().ToUpper();
+
+                if (answer == "Y")
+                {
+                    return true;
+                }
+                if (answer == "N")
+                {
+                    return false;
+                }
+
+                Console.ForegroundColor = ConsoleColor.Red;
+                Console.WriteLine("  [!] Please enter Y or N.");
+                Console.ResetColor();
+            }
+        }
+        //[ISSUE F] shared helpers for saving the data files
+        private static readonly System.Globalization.CultureInfo Inv = System.Globalization.CultureInfo.InvariantCulture;
+
+        //writes to a temporary file first and then replaces the real file, so a crash while saving cannot leave a half written data file
+        private static bool SaveLinesSafely(string path, IEnumerable<string> lines)
+        {
+            try
+            {
+                string tempPath = path + ".tmp";
+                File.WriteAllLines(tempPath, lines);
+                File.Copy(tempPath, path, true);
+                File.Delete(tempPath);
+                return true;
+            }
+            catch (IOException)
+            {
+                return false;
+            }
+            catch (UnauthorizedAccessException)
+            {
+                return false;
+            }
+        }
+
+        //[ISSUE F] the next Order / Produce / Transaction numbers are saved so that an ID is never reused after a restart
+        private static class CounterStore
+        {
+            private const string CounterFilePath = "counters.txt";
+
+            public static int Read(string key)
+            {
+                try
+                {
+                    if (File.Exists(CounterFilePath))
+                    {
+                        foreach (string line in File.ReadAllLines(CounterFilePath))
+                        {
+                            string[] parts = line.Split('=');
+                            if (parts.Length == 2 && parts[0].Trim() == key && int.TryParse(parts[1].Trim(), out int value))
+                            {
+                                return value;
+                            }
+                        }
+                    }
+                }
+                catch (IOException)
+                {
+                }
+                return 0;
+            }
+
+            public static void Write(string key, int value)
+            {
+                List<string> lines = new List<string>();
+                try
+                {
+                    if (File.Exists(CounterFilePath))
+                    {
+                        foreach (string line in File.ReadAllLines(CounterFilePath))
+                        {
+                            if (!line.StartsWith(key + "="))
+                            {
+                                lines.Add(line);
+                            }
+                        }
+                    }
+                }
+                catch (IOException)
+                {
+                }
+                lines.Add(key + "=" + value.ToString(Inv));
+                SaveLinesSafely(CounterFilePath, lines);
+            }
+        }
+
+        //one prompt style for every menu choice: yellow ">" then the text
+        private static void WriteChoicePrompt(string text)
+        {
+            Console.ForegroundColor = ConsoleColor.Yellow;
+            Console.Write("  > ");
+            Console.ResetColor();
+            Console.Write(text);
+        }
+
         public abstract class User
         {
             private static readonly string UsersFilePath = "users.txt";
@@ -269,12 +497,12 @@ namespace Cornerstone
                         loggedInUserRole = foundUser.role;
 
                         AuthBox(ConsoleColor.Green, "[ ACCESS GRANTED ]", $"Welcome, {loggedInUserName}!");
-                        Pause();
+                        Pause(BoxInner + 2, UiPad.Length);
                         return foundUser;
                     }
 
                     AuthBox(ConsoleColor.Red, "[ ACCESS DENIED ]", "Invalid email or password.", "Please try again.");
-                    Pause();
+                    Pause(BoxInner + 2, UiPad.Length);
                 }
             }
 
@@ -523,20 +751,20 @@ namespace Cornerstone
                     lineToSaveNewLogin += Environment.NewLine;
                     File.AppendAllText(UsersFilePath, lineToSaveNewLogin);
 
-                    Console.Clear();
+                    ShowAuthHeader("[ NEW USER REGISTRATION ]", registrationArt, "REGISTRATION COMPLETE", "");
                     AuthBox(ConsoleColor.Green, "[ REGISTRATION SUCCESSFUL ]",
                         $"Registered '{name}' (ID: {nextId}) and saved.",
                         "You can now log in using your email and password.");
                 }
                 catch (Exception e)
                 {
-                    Console.Clear();
+                    ShowAuthHeader("[ NEW USER REGISTRATION ]", registrationArt, "REGISTRATION FAILED", "");
                     AuthBox(ConsoleColor.Red, "[ REGISTRATION FAILED ]",
                         "An error occurred:",
                         e.Message);
                 }
 
-                Pause();
+                Pause(BoxInner + 2, UiPad.Length);
             }
 
             //[ADDED] everything below are helper methods used by Login and Registration
@@ -889,9 +1117,9 @@ namespace Cornerstone
                     lines = new string[] { "Nothing was saved." };
                 }
 
-                Console.Clear();
+                ShowAuthHeader("[ NEW USER REGISTRATION ]", registrationArt, "REGISTRATION CANCELLED", "");
                 AuthBox(ConsoleColor.Yellow, "[ REGISTRATION CANCELLED ]", lines);
-                Pause();
+                Pause(BoxInner + 2, UiPad.Length);
             }
         }
 
@@ -922,8 +1150,8 @@ namespace Cornerstone
 
                 Console.ForegroundColor = ConsoleColor.Green;
                 Console.WriteLine("|          .-^-._       .-^-._       .-^-._                |");
-                Console.WriteLine("|         /     \\     /     \\     /     \\               |");
-                Console.WriteLine("|         \\_____/     \\_____/     \\_____/               |");
+                Console.WriteLine("|         /     \\     /     \\     /     \\                  |");
+                Console.WriteLine("|         \\_____/     \\_____/     \\_____/                  |");
                 Console.WriteLine("|            ||           ||           ||                  |");
                 Console.ResetColor();
 
@@ -940,10 +1168,28 @@ namespace Cornerstone
                 string[] lines = order.GetSummary().Split(new[] { "\r\n", "\n" }, StringSplitOptions.None);
                 foreach (string line in lines)
                 {
-                    string display = line.Length > 54 ? line.Substring(0, 54) : line;
-                    Console.WriteLine("  | " + display.PadRight(54) + " |");
+                    foreach (string row in WrapText(line, 54))
+                    {
+                        Console.WriteLine("  | " + row.PadRight(54) + " |");
+                    }
                 }
                 Console.WriteLine("  +--------------------------------------------------------+");
+                Console.ResetColor();
+            }
+
+            //[ISSUE 3] one framed list used by View, Remove and Update Produce so long summaries wrap inside the frame
+            private void ShowProduceFrameList()
+            {
+                foreach (Produce produce in produceList)
+                {
+                    Console.ForegroundColor = ConsoleColor.Cyan;
+                    Console.WriteLine("|----------------------------------------------------------|");
+                    Console.ResetColor();
+                    WriteFrameRows(produce.GetSummary(), ConsoleColor.Gray, "", FrameTextWidth, true);
+                }
+
+                Console.ForegroundColor = ConsoleColor.Cyan;
+                Console.WriteLine("|----------------------------------------------------------|");
                 Console.ResetColor();
             }
 
@@ -968,9 +1214,23 @@ namespace Cornerstone
             private static int nextProduceID = 1;
             private static int nextOrderID = 1;
 
+            //[ISSUE F] called once after the saved orders were loaded: the next Order ID and Produce ID continue after everything that was ever used
+            public static void RestoreCounters()
+            {
+                List<Order> savedOrders = OrderManager.GetOrders();
+                int highestOrderID = savedOrders.Count == 0 ? 0 : savedOrders.Max(o => o.GetOrderID());
+                int highestProduceID = Math.Max(
+                    savedOrders.Count == 0 ? 0 : savedOrders.Max(o => o.GetProduceID()),
+                    Produce.GetHighestSavedID());
+
+                nextOrderID = Math.Max(nextOrderID, Math.Max(CounterStore.Read("order"), highestOrderID + 1));
+                nextProduceID = Math.Max(nextProduceID, Math.Max(CounterStore.Read("produce"), highestProduceID + 1));
+            }
+
             public Harvester(int userID, string name, string contactNumber, string email, string password, string produceLocation, string role) : base(userID, name, contactNumber, email, password, role)
             {
                 this.produceLocation = produceLocation;
+                this.produceList = Produce.LoadForHarvester(userID);
             }
 
             public void HarvesterMenu()
@@ -1002,7 +1262,7 @@ namespace Cornerstone
                     Console.ForegroundColor = ConsoleColor.Yellow;
                     Console.WriteLine("╚═════════════════════════════════════════════════════════════════════╝");
                     Console.ResetColor();
-                    Console.Write("  Enter your choice: ");
+                    WriteChoicePrompt("Enter your choice: ");
 
                     string choice = Console.ReadLine() ?? "";
                     Console.WriteLine();
@@ -1034,10 +1294,13 @@ namespace Cornerstone
                             return;
 
                         default:
-                            Console.WriteLine("Invalid option. Please enter 1 to 5, or 0 to exit.\n");
-                            break;
+                            Console.ForegroundColor = ConsoleColor.Red;
+                            Console.WriteLine("  [!] Invalid option. Please enter 1 to 5, or 0 to exit.\n");
+                            Console.ResetColor();
+                            Pause(71);
+                            continue;
                     }
-                    Pause();
+                    Pause(71);
 
                 }
             }
@@ -1070,9 +1333,13 @@ namespace Cornerstone
                 {
                     if (produce.GetAvailabilityStatus() == "Available")
                     {
-                        Console.ForegroundColor = ConsoleColor.Cyan;
-                        Console.WriteLine("  " + produce.GetSummary());
-                        Console.ResetColor();
+                        if (found)
+                        {
+                            Console.ForegroundColor = ConsoleColor.Yellow;
+                            Console.WriteLine("  |--------------------------------------------------------|");
+                            Console.ResetColor();
+                        }
+                        WriteFrameRows(produce.GetSummary(), ConsoleColor.Cyan, "  ", 54, true);
                         found = true;
                     }
                 }
@@ -1087,8 +1354,14 @@ namespace Cornerstone
                     return;
                 }
 
-                ShowHarvesterPrompt("Enter Produce ID: ");
-                if (!int.TryParse(Console.ReadLine(), out int selectedID))
+                ShowHarvesterPrompt("Enter Produce ID (or 0 to go back): ");
+                string produceInput = (Console.ReadLine() ?? "").Trim();
+                if (produceInput == "0")
+                {
+                    ShowHarvesterInfo("Order cancelled. Nothing was changed.");
+                    return;
+                }
+                if (!int.TryParse(produceInput, out int selectedID))
                 {
                     ShowHarvesterError("Invalid Produce ID.");
                     return;
@@ -1110,15 +1383,31 @@ namespace Cornerstone
                     return;
                 }
 
-                ShowHarvesterPrompt("Enter Quantity: ");
-                if (!double.TryParse(Console.ReadLine(), out double quantityOrdered) ||
-                    quantityOrdered <= 0 || quantityOrdered > selectedProduce.GetQuantity())
+                ShowHarvesterPrompt("Enter Quantity (or 0 to cancel): ");
+                string quantityInput = (Console.ReadLine() ?? "").Trim();
+                if (quantityInput == "0")
                 {
-                    ShowHarvesterError("Invalid quantity. Please enter a number greater than 0 and within available stock.");
+                    ShowHarvesterInfo("Order cancelled. Nothing was changed.");
+                    return;
+                }
+                if (!double.TryParse(quantityInput, out double quantityOrdered) ||
+                    !(quantityOrdered > 0) || double.IsInfinity(quantityOrdered) || quantityOrdered > selectedProduce.GetQuantity())
+                {
+                    ShowHarvesterError("Invalid quantity. Please enter a number greater than 0 and within available stock (" + selectedProduce.GetQuantity() + "kg).");
                     return;
                 }
 
-                decimal totalPrice = (decimal)quantityOrdered * selectedProduce.GetPricePerUnit();
+                decimal totalPrice = decimal.Round((decimal)quantityOrdered * selectedProduce.GetPricePerUnit(), 2, MidpointRounding.AwayFromZero);
+
+                //nothing is saved and the stock is untouched until the order is confirmed
+                ShowHarvesterInfo("Order: " + quantityOrdered + "kg of " + selectedProduce.produceName + " (Produce ID: " + selectedProduce.GetProduceID() + ")");
+                ShowHarvesterInfo("Total price: " + FormatPeso(totalPrice));
+                if (!ConfirmYesNo("Place this order?"))
+                {
+                    ShowHarvesterInfo("Order cancelled. Nothing was changed.");
+                    return;
+                }
+
                 if (!selectedProduce.ReduceQuantity(quantityOrdered))
                 {
                     ShowHarvesterError("Unable to update produce quantity. Please try again.");
@@ -1127,8 +1416,9 @@ namespace Cornerstone
 
                 Order newOrder = new Order(nextOrderID, this.userID, selectedProduce.GetProduceID(),
                     quantityOrdered, totalPrice, "Available", DateTime.Now, this.produceLocation, "Waiting");
-                OrderManager.AddOrder(newOrder);
                 nextOrderID++;
+                CounterStore.Write("order", nextOrderID);
+                OrderManager.AddOrder(newOrder);
 
                 ShowHarvesterSuccess("Order successfully created!");
                 ShowHarvesterOrderCard(newOrder);
@@ -1168,7 +1458,7 @@ namespace Cornerstone
                 Console.Clear();
                 ShowHarvesterSection("CANCEL ORDER");
                 Console.ForegroundColor = ConsoleColor.Yellow;
-                Console.WriteLine("|                 SELECT AN ORDER TO CANCEL                 |");
+                Console.WriteLine("|                 SELECT AN ORDER TO CANCEL                |");
                 Console.WriteLine("+==========================================================+");
                 Console.ResetColor();
 
@@ -1188,8 +1478,13 @@ namespace Cornerstone
                     return;
                 }
 
-                ShowHarvesterPrompt("Enter Order ID to cancel: ");
-                if (!int.TryParse(Console.ReadLine(), out int selectedID))
+                ShowHarvesterPrompt("Enter Order ID to cancel (or 0 to go back): ");
+                string cancelInput = (Console.ReadLine() ?? "").Trim();
+                if (cancelInput == "0")
+                {
+                    return;
+                }
+                if (!int.TryParse(cancelInput, out int selectedID))
                 {
                     ShowHarvesterError("Invalid Order ID.");
                     return;
@@ -1212,15 +1507,29 @@ namespace Cornerstone
                     return;
                 }
 
+                if (!ConfirmYesNo("Cancel order " + selectedOrder.GetOrderID() + "? This cannot be undone."))
+                {
+                    ShowHarvesterInfo("The order was not cancelled. Nothing was changed.");
+                    return;
+                }
+
                 if (selectedOrder.Cancel())
                 {
                     Produce selectedProduce = produceList.FirstOrDefault(p => p.GetProduceID() == selectedOrder.GetProduceID());
-                    if (selectedProduce != null)
-                    {
-                        selectedProduce.RestoreQuantity(selectedOrder.GetQuantityOrdered());
-                    }
+                    bool stockRestored = selectedProduce != null && selectedProduce.RestoreQuantity(selectedOrder.GetQuantityOrdered());
                     ShowHarvesterSuccess("Order successfully cancelled.");
-                    ShowHarvesterInfo("The produce quantity has been restored to your inventory.");
+                    if (stockRestored)
+                    {
+                        ShowHarvesterInfo("The produce quantity has been restored to your inventory.");
+                    }
+                    else if (selectedProduce != null)
+                    {
+                        ShowHarvesterError("The order was cancelled, but the inventory file could not be updated. Please check the stock quantity before accepting new orders.");
+                    }
+                    else
+                    {
+                        ShowHarvesterInfo("That produce is no longer in your inventory, so there was no stock to restore.");
+                    }
                 }
                 else
                 {
@@ -1232,7 +1541,7 @@ namespace Cornerstone
                 Console.Clear();
                 ShowHarvesterSection("COMPLETED ORDERS");
                 Console.ForegroundColor = ConsoleColor.Yellow;
-                Console.WriteLine("|                  YOUR COMPLETED ORDERS                    |");
+                Console.WriteLine("|                  YOUR COMPLETED ORDERS                   |");
                 Console.WriteLine("+==========================================================+");
                 Console.ResetColor();
 
@@ -1273,16 +1582,16 @@ namespace Cornerstone
                     Console.ForegroundColor = ConsoleColor.Green;
                     Console.WriteLine("|                                                          |");
                     Console.WriteLine("|       .--.       __       .-..-.       __                |");
-                    Console.WriteLine("|      /    \\     /  \\     | || |      /  \\               |");
-                    Console.WriteLine("|      \\____/     \\__/     '-' '-'     \\__/               |");
+                    Console.WriteLine("|      /    \\     /  \\     | || |      /  \\                |");
+                    Console.WriteLine("|      \\____/     \\__/     '-' '-'     \\__/                |");
                     Console.WriteLine("|        ||         ||        ||          ||               |");
-                    Console.WriteLine("|     FRESH HARVEST - PRODUCE INVENTORY                     |");
+                    Console.WriteLine("|     FRESH HARVEST - PRODUCE INVENTORY                    |");
                     Console.WriteLine("|                                                          |");
                     Console.ResetColor();
 
                     Console.ForegroundColor = ConsoleColor.Yellow;
                     Console.WriteLine("+----------------------------------------------------------+");
-                    Console.WriteLine("|                     YOUR PRODUCE LIST                     |");
+                    Console.WriteLine("|                     YOUR PRODUCE LIST                    |");
                     Console.WriteLine("+----------------------------------------------------------+");
                     Console.ResetColor();
 
@@ -1290,45 +1599,35 @@ namespace Cornerstone
                     {
                         Console.ForegroundColor = ConsoleColor.DarkGray;
                         Console.WriteLine("|                                                          |");
-                        Console.WriteLine("|             You currently have no produce listed.       |");
+                        Console.WriteLine("|             You currently have no produce listed.        |");
                         Console.WriteLine("|                                                          |");
                         Console.ResetColor();
                     }
                     else
                     {
-                        foreach (Produce produce in produceList)
-                        {
-                            Console.ForegroundColor = ConsoleColor.Cyan;
-                            Console.WriteLine("|----------------------------------------------------------|");
-                            Console.ResetColor();
-                            Console.WriteLine("| " + produce.GetSummary());
-                        }
-
-                        Console.ForegroundColor = ConsoleColor.Cyan;
-                        Console.WriteLine("|----------------------------------------------------------|");
-                        Console.ResetColor();
+                        ShowProduceFrameList();
                     }
 
                     // Menu options
                     Console.ForegroundColor = ConsoleColor.Yellow;
                     Console.WriteLine("+==========================================================+");
-                    Console.WriteLine("|                      PRODUCE OPTIONS                      |");
+                    Console.WriteLine("|                      PRODUCE OPTIONS                     |");
                     Console.WriteLine("+==========================================================+");
                     Console.ResetColor();
 
                     Console.ForegroundColor = ConsoleColor.Cyan;
-                    Console.WriteLine("|  [1]  Add Produce                                         |");
-                    Console.WriteLine("|  [2]  Remove Produce                                      |");
-                    Console.WriteLine("|  [3]  Update Produce                                      |");
-                    Console.WriteLine("|  [4]  Create Order                                        |");
-                    Console.WriteLine("|  [0]  Go Back                                              |");
+                    Console.WriteLine("|  [1]  Add Produce                                        |");
+                    Console.WriteLine("|  [2]  Remove Produce                                     |");
+                    Console.WriteLine("|  [3]  Update Produce                                     |");
+                    Console.WriteLine("|  [4]  Create Order                                       |");
+                    Console.WriteLine("|  [0]  Go Back                                            |");
                     Console.ResetColor();
 
                     Console.ForegroundColor = ConsoleColor.Yellow;
                     Console.WriteLine("+==========================================================+");
                     Console.ResetColor();
 
-                    Console.Write("  Choose an option: ");
+                    WriteChoicePrompt("Choose an option: ");
 
                     string choice = Console.ReadLine() ?? "";
                     Console.WriteLine();
@@ -1357,7 +1656,7 @@ namespace Cornerstone
 
                         default:
                             Console.ForegroundColor = ConsoleColor.Red;
-                            Console.WriteLine("Invalid option. Please enter 1 to 4, or 0 to go back.\n");
+                            Console.WriteLine("  [!] Invalid option. Please enter 1 to 4, or 0 to go back.\n");
                             Console.ResetColor();
                             break;
                     }
@@ -1369,6 +1668,7 @@ namespace Cornerstone
             {
                 Console.Clear();
                 ShowHarvesterSection("ADD PRODUCE");
+                ShowHarvesterInfo("Enter 0 at any prompt to cancel.\n");
                 string produceName = "";
                 decimal price = 0;
                 double quantity = 0;
@@ -1378,8 +1678,14 @@ namespace Cornerstone
                 // Produce Name
                 while (true)
                 {
-                    Console.Write("Enter Produce Name: ");
+                    ShowHarvesterPrompt("Enter Produce Name: ");
                     produceName = Console.ReadLine() ?? "";
+
+                    if (produceName.Trim() == "0")
+                    {
+                        ShowHarvesterInfo("Add produce cancelled. Nothing was saved.");
+                        return;
+                    }
 
                     if (string.IsNullOrWhiteSpace(produceName))
                     {
@@ -1393,12 +1699,18 @@ namespace Cornerstone
                 // Price
                 while (true)
                 {
-                    Console.Write("Enter Price per KG: ");
+                    ShowHarvesterPrompt("Enter Price per KG: ");
                     string input = Console.ReadLine() ?? "";
 
-                    if (!decimal.TryParse(input, out price) || price <= 0)
+                    if (input.Trim() == "0")
                     {
-                        ShowHarvesterError("Invalid price. Please enter a number greater than 0.");
+                        ShowHarvesterInfo("Add produce cancelled. Nothing was saved.");
+                        return;
+                    }
+
+                    if (!decimal.TryParse(input, out price) || price <= 0 || price > MaxPricePerKg)
+                    {
+                        ShowHarvesterError("Invalid price. Enter a number greater than 0 and at most " + FormatPeso(MaxPricePerKg) + " per kg.");
                         continue;
                     }
 
@@ -1408,12 +1720,18 @@ namespace Cornerstone
                 // Quantity
                 while (true)
                 {
-                    Console.Write("Enter Quantity (in KG): ");
+                    ShowHarvesterPrompt("Enter Quantity (in KG): ");
                     string input = Console.ReadLine() ?? "";
 
-                    if (!double.TryParse(input, out quantity) || quantity <= 0)
+                    if (input.Trim() == "0")
                     {
-                        ShowHarvesterError("Invalid quantity. Please enter a number greater than 0.");
+                        ShowHarvesterInfo("Add produce cancelled. Nothing was saved.");
+                        return;
+                    }
+
+                    if (!double.TryParse(input, out quantity) || !IsValidQuantity(quantity))
+                    {
+                        ShowHarvesterError(QuantityLimitMessage("quantity"));
                         continue;
                     }
 
@@ -1423,8 +1741,14 @@ namespace Cornerstone
                 // Harvest Date
                 while (true)
                 {
-                    Console.Write("Enter Harvest Date (DD/MM/YYYY): ");
+                    ShowHarvesterPrompt("Enter Harvest Date (DD/MM/YYYY): ");
                     string input = Console.ReadLine() ?? "";
+
+                    if (input.Trim() == "0")
+                    {
+                        ShowHarvesterInfo("Add produce cancelled. Nothing was saved.");
+                        return;
+                    }
 
                     if (DateTime.TryParseExact(
                         input,
@@ -1449,10 +1773,17 @@ namespace Cornerstone
                     availabilityStatus
                 );
 
+                if (!newProduce.SaveRecord())
+                {
+                    ShowHarvesterError("Unable to save this produce item. No inventory change was made.");
+                    return;
+                }
+
                 produceList.Add(newProduce);
                 nextProduceID++;
+                CounterStore.Write("produce", nextProduceID);
 
-                ShowHarvesterSuccess("Produce successfully added!");
+                ShowHarvesterSuccess("Produce '" + produceName + "' (ID: " + newProduce.GetProduceID() + ") successfully added!");
             }
             public void RemoveProduce()
             {
@@ -1473,16 +1804,9 @@ namespace Cornerstone
                     Console.WriteLine("+----------------------------------------------------------+");
                     Console.ResetColor();
 
-                    foreach (Produce produce in produceList)
-                    {
-                        Console.ForegroundColor = ConsoleColor.Cyan;
-                        Console.WriteLine("| " + produce.GetSummary());
-                        Console.ResetColor();
-                    }
+                    ShowProduceFrameList();
 
-                    Console.ForegroundColor = ConsoleColor.Green;
-                    Console.Write("Enter Produce ID to remove (0 to go back): ");
-                    Console.ResetColor();
+                    ShowHarvesterPrompt("Enter Produce ID to remove (0 to go back): ");
                     string input = (Console.ReadLine() ?? "").Trim();
 
                     if (input == "0")
@@ -1521,8 +1845,23 @@ namespace Cornerstone
                         continue;
                     }
 
+                    //[ISSUE 13] nothing is removed unless the Harvester confirms
+                    if (!ConfirmYesNo("Remove '" + produceToRemove.produceName + "' (ID: " + produceToRemove.produceID + ") from your inventory? This cannot be undone."))
+                    {
+                        ShowHarvesterInfo("Removal cancelled. Nothing was changed.");
+                        Pause();
+                        continue;
+                    }
+
                     produceList.Remove(produceToRemove);
-                    ShowHarvesterSuccess("Produce successfully removed!");
+                    if (!Produce.DeleteRecord(produceToRemove.produceID))
+                    {
+                        produceList.Add(produceToRemove);
+                        ShowHarvesterError("Unable to save the inventory change. The produce item was not removed.");
+                        Pause();
+                        continue;
+                    }
+                    ShowHarvesterSuccess("Produce '" + produceToRemove.produceName + "' (ID: " + produceToRemove.produceID + ") successfully removed!");
                     Pause();
                 }
             }
@@ -1544,14 +1883,10 @@ namespace Cornerstone
                     Console.WriteLine("+----------------------------------------------------------+");
                     Console.ResetColor();
 
-                    foreach (Produce produce in produceList)
-                    {
-                        Console.ForegroundColor = ConsoleColor.Cyan;
-                        Console.WriteLine(produce.GetSummary());
-                        Console.ResetColor();
-                    }
+                    ShowProduceFrameList();
 
-                    Console.Write("\nEnter Produce ID to update (or 0 to go back): ");
+                    Console.WriteLine();
+                    ShowHarvesterPrompt("Enter Produce ID to update (or 0 to go back): ");
                     string input = Console.ReadLine() ?? "";
 
                     if (input.ToUpper() == "0")
@@ -1592,6 +1927,116 @@ namespace Cornerstone
             public DateTime harvestDate { get; private set; }
             public string availabilityStatus { get; private set; }
 
+            private const string ProduceFilePath = "produce.txt";
+
+            // Persist each harvester's inventory independently of the in-memory portal session.
+            public string ToRecord()
+            {
+                return string.Join("|", new string[]
+                {
+                    produceID.ToString(Inv),
+                    harvesterID.ToString(Inv),
+                    Uri.EscapeDataString(produceName ?? ""),
+                    pricePerUnit.ToString(Inv),
+                    quantity.ToString("R", Inv),
+                    harvestDate.ToString("o", Inv),
+                    availabilityStatus
+                });
+            }
+
+            public static Produce FromRecord(string line)
+            {
+                try
+                {
+                    string[] parts = line.Split('|');
+                    if (parts.Length != 7) return null;
+                    int id = int.Parse(parts[0], Inv);
+                    int ownerId = int.Parse(parts[1], Inv);
+                    string name = Uri.UnescapeDataString(parts[2]);
+                    decimal price = decimal.Parse(parts[3], Inv);
+                    double qty = double.Parse(parts[4], Inv);
+                    DateTime date = DateTime.Parse(parts[5], Inv, System.Globalization.DateTimeStyles.RoundtripKind);
+                    string status = parts[6];
+                    if (id <= 0 || ownerId <= 0 || string.IsNullOrWhiteSpace(name) || price <= 0 || price > MaxPricePerKg ||
+                        !IsValidQuantity(qty) && qty != 0 || (status != "Available" && status != "Out of Stock") ||
+                        (qty <= 0 && status != "Out of Stock")) return null;
+                    return new Produce(id, ownerId, name, price, qty, date, status);
+                }
+                catch (Exception ex) when (ex is FormatException || ex is OverflowException || ex is ArgumentException)
+                {
+                    return null;
+                }
+            }
+
+            public static List<Produce> LoadForHarvester(int ownerId)
+            {
+                List<Produce> loaded = new List<Produce>();
+                try
+                {
+                    if (!File.Exists(ProduceFilePath)) return loaded;
+                    foreach (string line in File.ReadAllLines(ProduceFilePath))
+                    {
+                        Produce item = FromRecord(line);
+                        if (item != null && item.harvesterID == ownerId &&
+                            !loaded.Any(existing => existing.produceID == item.produceID))
+                            loaded.Add(item);
+                    }
+                }
+                catch (IOException) { }
+                catch (UnauthorizedAccessException) { }
+                return loaded;
+            }
+
+            public static int GetHighestSavedID()
+            {
+                try
+                {
+                    if (!File.Exists(ProduceFilePath)) return 0;
+                    return File.ReadAllLines(ProduceFilePath)
+                        .Select(FromRecord).Where(item => item != null)
+                        .Select(item => item.produceID).DefaultIfEmpty(0).Max();
+                }
+                catch (IOException) { return 0; }
+                catch (UnauthorizedAccessException) { return 0; }
+            }
+
+            public bool SaveRecord()
+            {
+                try
+                {
+                    List<string> records = File.Exists(ProduceFilePath)
+                        ? File.ReadAllLines(ProduceFilePath).ToList()
+                        : new List<string>();
+                    records.RemoveAll(line =>
+                    {
+                        Produce existing = FromRecord(line);
+                        return existing != null && existing.produceID == produceID;
+                    });
+                    records.Add(ToRecord());
+                    return SaveLinesSafely(ProduceFilePath, records);
+                }
+                catch (IOException) { return false; }
+                catch (UnauthorizedAccessException) { return false; }
+            }
+
+            public static bool DeleteRecord(int id)
+            {
+                try
+                {
+                    List<string> records = File.Exists(ProduceFilePath)
+                        ? File.ReadAllLines(ProduceFilePath).ToList()
+                        : new List<string>();
+                    records.RemoveAll(line =>
+                    {
+                        Produce existing = FromRecord(line);
+                        return existing != null && existing.produceID == id;
+                    });
+                    return SaveLinesSafely(ProduceFilePath, records);
+                }
+                catch (IOException) { return false; }
+                catch (UnauthorizedAccessException) { return false; }
+            }
+
             public Produce(int produceID, int harvesterID, string produceName,
                 decimal pricePerUnit, double quantity, DateTime harvestDate,
                 string availabilityStatus)
@@ -1623,41 +2068,134 @@ namespace Cornerstone
             public string GetSummary()
             {
                 return $"ID: {produceID} | Name: {produceName} | " +
-                       $"Price: {pricePerUnit}/kg | Quantity: {quantity}kg | " +
+                       $"Price: {FormatPeso(pricePerUnit)}/kg | Quantity: {quantity}kg | " +
                        $"Harvest Date: {harvestDate:dd/MM/yyyy} | " +
                        $"Status: {availabilityStatus}";
             }
 
             public bool ReduceQuantity(double amount)
             {
-                if (amount <= 0 || amount > quantity)
+                if (!IsValidQuantity(amount) || amount > quantity)
                 {
                     return false;
                 }
 
+                double previousQuantity = quantity;
+                string previousStatus = availabilityStatus;
                 quantity -= amount;
 
-                if (quantity == 0)
+                //[ISSUE 14/18] zero stock is always Out of Stock (the record itself is kept, only the status changes).
+                //A tiny leftover from decimal arithmetic such as 0.3 - 0.1 - 0.2 counts as zero too
+                if (quantity <= 0.000001)
                 {
+                    quantity = 0;
                     availabilityStatus = "Out of Stock";
                 }
 
+                if (!SaveRecord())
+                {
+                    quantity = previousQuantity;
+                    availabilityStatus = previousStatus;
+                    return false;
+                }
                 return true;
             }
-            public void RestoreQuantity(double amount)
+            public bool RestoreQuantity(double amount)
             {
-                if (amount <= 0)
+                if (!IsValidQuantity(amount) || quantity > MaxProduceQuantityKg - amount)
                 {
-                    return;
+                    return false;
                 }
 
+                double previousQuantity = quantity;
+                string previousStatus = availabilityStatus;
                 quantity += amount;
 
                 if (quantity > 0)
                 {
                     availabilityStatus = "Available";
                 }
+                if (!SaveRecord())
+                {
+                    quantity = previousQuantity;
+                    availabilityStatus = previousStatus;
+                    return false;
+                }
+                return true;
             }
+            //[ISSUE 14/18] after the quantity was edited: 0 is Out of Stock, stock added to an Out of Stock produce makes it Available again
+            //the Produce ID and the record are never replaced
+            private void SyncAvailabilityWithQuantity()
+            {
+                if (quantity <= 0.000001)
+                {
+                    quantity = 0;
+                    availabilityStatus = "Out of Stock";
+                }
+                else if (availabilityStatus == "Out of Stock")
+                {
+                    availabilityStatus = "Available";
+                }
+            }
+
+            //[ISSUE 20] orders that already exist keep the price and the reserved quantity they were created with
+            private bool HasActiveOrders()
+            {
+                return OrderManager.GetOrders().Any(order =>
+                    order.GetHarvesterID() == harvesterID &&
+                    order.GetProduceID() == produceID &&
+                    (order.GetOrderStatus() == "Available" ||
+                     order.GetOrderStatus() == "Processing" ||
+                     order.GetOrderStatus() == "Accepted" ||
+                     order.GetOrderStatus() == "Ongoing"));
+            }
+
+            //kept from the earlier version. Edits that could affect active orders are now blocked by EditBlockedByActiveOrders instead of only being warned about
+            private void ShowActiveOrderNotice()
+            {
+                if (HasActiveOrders())
+                {
+                    Console.ForegroundColor = ConsoleColor.Yellow;
+                    Console.WriteLine("\n  [!] This produce has active orders. Those orders keep their original price and reserved quantity;");
+                    Console.WriteLine("      this change only affects new orders.");
+                    Console.ResetColor();
+                }
+            }
+
+            //[ISSUE 20 / G] how many active orders this produce has and how many kg they reserved (that stock was already taken out of the quantity)
+            private void GetActiveOrderTotals(out int count, out double reservedKg)
+            {
+                count = 0;
+                reservedKg = 0;
+                foreach (Order order in OrderManager.GetOrders())
+                {
+                    if (order.GetHarvesterID() == harvesterID &&
+                        order.GetProduceID() == produceID &&
+                        (order.GetOrderStatus() == "Available" ||
+                         order.GetOrderStatus() == "Processing" ||
+                         order.GetOrderStatus() == "Accepted" ||
+                         order.GetOrderStatus() == "Ongoing"))
+                    {
+                        count++;
+                        reservedKg += order.GetQuantityOrdered();
+                    }
+                }
+            }
+
+            //name and price are locked while orders are active: the edit is refused (not only warned about) and the reason is shown
+            private bool EditBlockedByActiveOrders(string field)
+            {
+                if (!HasActiveOrders())
+                {
+                    return false;
+                }
+
+                GetActiveOrderTotals(out int count, out double reservedKg);
+                ShowEditError("The " + field + " cannot be changed while this produce has " + count + " active order(s) (" + reservedKg + "kg reserved). " +
+                              "Those orders were placed for this produce as it is now. You can edit it again once they are completed or cancelled.");
+                return true;
+            }
+
             public void Update()
             {
                 while (true)
@@ -1665,39 +2203,42 @@ namespace Cornerstone
                     Console.Clear();
                     Console.ForegroundColor = ConsoleColor.Yellow;
                     Console.WriteLine("+----------------------------------------------------------+");
-                    Console.WriteLine("|                     EDIT PRODUCE DETAILS                  |");
+                    Console.WriteLine("|                     EDIT PRODUCE DETAILS                 |");
                     Console.WriteLine("+==========================================================+");
                     Console.ResetColor();
 
                     Console.ForegroundColor = ConsoleColor.Green;
-                    Console.WriteLine("|                  .-^-._       .-^-._                      |");
-                    Console.WriteLine("|                 /     \\     /     \\                     |");
-                    Console.WriteLine("|                 \\_____/     \\_____/                     |");
-                    Console.WriteLine("|                    ||           ||                        |");
+                    Console.WriteLine("|                  .-^-._       .-^-._                     |");
+                    Console.WriteLine("|                 /     \\     /     \\                      |");
+                    Console.WriteLine("|                 \\_____/     \\_____/                      |");
+                    Console.WriteLine("|                    ||           ||                       |");
                     Console.ResetColor();
 
                     Console.ForegroundColor = ConsoleColor.Cyan;
                     Console.WriteLine("+----------------------------------------------------------+");
-                    Console.WriteLine($"|  PRODUCE ID: {produceID,-43}|");
-                    Console.WriteLine($"|  NAME: {produceName,-49}|");
-                    Console.WriteLine($"|  PRICE: {pricePerUnit + "/kg",-48}|");
-                    Console.WriteLine($"|  QUANTITY: {(quantity + "kg"),-45}|");
-                    Console.WriteLine($"|  HARVEST DATE: {harvestDate,-41:dd/MM/yyyy}|");
-                    Console.WriteLine($"|  STATUS: {availabilityStatus,-47}|");
+                    Console.ResetColor();
+                    //[ISSUE 3] every detail row is padded to the frame width and long names wrap instead of breaking the border
+                    WriteFrameRows("PRODUCE ID: " + produceID, ConsoleColor.Cyan);
+                    WriteFrameRows("NAME: " + produceName, ConsoleColor.Cyan);
+                    WriteFrameRows("PRICE: " + FormatPeso(pricePerUnit) + "/kg", ConsoleColor.Cyan);
+                    WriteFrameRows("QUANTITY: " + quantity + "kg", ConsoleColor.Cyan);
+                    WriteFrameRows("HARVEST DATE: " + harvestDate.ToString("dd/MM/yyyy"), ConsoleColor.Cyan);
+                    WriteFrameRows("STATUS: " + availabilityStatus, ConsoleColor.Cyan);
+                    Console.ForegroundColor = ConsoleColor.Cyan;
                     Console.WriteLine("+----------------------------------------------------------+");
                     Console.ResetColor();
 
                     Console.ForegroundColor = ConsoleColor.Yellow;
-                    Console.WriteLine("|                    SELECT FIELD TO EDIT                   |");
+                    Console.WriteLine("|                    SELECT FIELD TO EDIT                  |");
                     Console.WriteLine("+==========================================================+");
                     Console.ResetColor();
                     Console.ForegroundColor = ConsoleColor.Cyan;
-                    Console.WriteLine("|  [1]  Produce Name                                        |");
-                    Console.WriteLine("|  [2]  Price per KG                                        |");
-                    Console.WriteLine("|  [3]  Quantity (in KG)                                    |");
-                    Console.WriteLine("|  [4]  Harvest Date                                        |");
-                    Console.WriteLine("|  [5]  Availability Status                                 |");
-                    Console.WriteLine("|  [0]  Back to Produce Menu                                |");
+                    Console.WriteLine("|  [1]  Produce Name                                       |");
+                    Console.WriteLine("|  [2]  Price per KG                                       |");
+                    Console.WriteLine("|  [3]  Quantity (in KG)                                   |");
+                    Console.WriteLine("|  [4]  Harvest Date                                       |");
+                    Console.WriteLine("|  [5]  Availability Status                                |");
+                    Console.WriteLine("|  [0]  Back to Produce Menu                               |");
                     Console.ResetColor();
                     Console.ForegroundColor = ConsoleColor.Yellow;
                     Console.WriteLine("+==========================================================+");
@@ -1709,9 +2250,16 @@ namespace Cornerstone
                     string choice = Console.ReadLine() ?? "";
                     Console.WriteLine();
 
+                    string previousName = produceName;
+                    decimal previousPrice = pricePerUnit;
+                    double previousQuantity = quantity;
+                    DateTime previousHarvestDate = harvestDate;
+                    string previousAvailability = availabilityStatus;
+
                     switch (choice)
                     {
                         case "1":
+                            if (EditBlockedByActiveOrders("name")) break;
                             Console.Write($"Current Name: {produceName}\nEnter new Name (or 0 to cancel): ");
                             string newName = Console.ReadLine() ?? "";
                             if (newName.Trim().ToUpper() == "0") break;
@@ -1724,27 +2272,47 @@ namespace Cornerstone
                             break;
 
                         case "2":
-                            Console.Write($"Current Price: {pricePerUnit}/kg\nEnter new Price (or 0 to cancel): ");
+                            if (EditBlockedByActiveOrders("price")) break;
+                            Console.Write($"Current Price: {FormatPeso(pricePerUnit)}/kg\nEnter new Price (or 0 to cancel): ");
                             string priceInput = Console.ReadLine() ?? "";
                             if (priceInput.Trim().ToUpper() == "0") break;
-                            if (!decimal.TryParse(priceInput, out decimal newPrice) || newPrice <= 0)
+                            if (!decimal.TryParse(priceInput, out decimal newPrice) || newPrice <= 0 || newPrice > MaxPricePerKg)
                             {
-                                ShowEditError("Invalid price. Enter a number greater than 0.");
+                                ShowEditError("Invalid price. Enter a number greater than 0 and at most " + FormatPeso(MaxPricePerKg) + " per kg.");
                                 break;
                             }
-                            if (ConfirmUpdate("Price", pricePerUnit.ToString(), newPrice.ToString())) pricePerUnit = newPrice;
+                            if (ConfirmUpdate("Price", FormatPeso(pricePerUnit), FormatPeso(newPrice))) pricePerUnit = newPrice;
                             break;
 
                         case "3":
                             Console.Write($"Current Quantity: {quantity}kg\nEnter new Quantity (or 0 to cancel): ");
                             string quantityInput = Console.ReadLine() ?? "";
                             if (quantityInput.Trim().ToUpper() == "0") break;
-                            if (!double.TryParse(quantityInput, out double newQuantity) || newQuantity <= 0)
+                            if (!double.TryParse(quantityInput, out double newQuantity) || !IsValidQuantity(newQuantity))
                             {
-                                ShowEditError("Invalid quantity. Enter a number greater than 0.");
+                                ShowEditError(QuantityLimitMessage("quantity"));
                                 break;
                             }
-                            if (ConfirmUpdate("Quantity", $"{quantity}kg", $"{newQuantity}kg")) quantity = newQuantity;
+                            if (newQuantity < quantity && HasActiveOrders())
+                            {
+                                GetActiveOrderTotals(out int activeCount, out double reservedKg);
+                                ShowEditError("The quantity cannot be lowered while this produce has " + activeCount + " active order(s) (" + reservedKg + "kg already reserved). " +
+                                              "You can still add stock. You can lower it again once those orders are completed or cancelled.");
+                                break;
+                            }
+                            if (ConfirmUpdate("Quantity", $"{quantity}kg", $"{newQuantity}kg"))
+                            {
+                                string statusBeforeQuantity = availabilityStatus;
+                                quantity = newQuantity;
+                                SyncAvailabilityWithQuantity();
+
+                                if (statusBeforeQuantity != availabilityStatus)
+                                {
+                                    Console.ForegroundColor = ConsoleColor.Green;
+                                    Console.WriteLine($"[+] Status automatically changed from {statusBeforeQuantity} to {availabilityStatus} to match the new quantity.\n");
+                                    Console.ResetColor();
+                                }
+                            }
                             break;
 
                         case "4":
@@ -1755,6 +2323,11 @@ namespace Cornerstone
                                 System.Globalization.DateTimeStyles.None, out DateTime newDate))
                             {
                                 ShowEditError("Invalid date. Please use DD/MM/YYYY.");
+                                break;
+                            }
+                            if (newDate.Date > DateTime.Today)
+                            {
+                                ShowEditError("Invalid date. The harvest date cannot be in the future.");
                                 break;
                             }
                             if (ConfirmUpdate("Harvest Date", harvestDate.ToString("dd/MM/yyyy"), newDate.ToString("dd/MM/yyyy"))) harvestDate = newDate;
@@ -1777,6 +2350,17 @@ namespace Cornerstone
                                 ShowEditError("Invalid status. Please select 1 or 2.");
                                 break;
                             }
+                            if (newStatus == availabilityStatus)
+                            {
+                                ShowEditError("The status is already " + availabilityStatus + ".");
+                                break;
+                            }
+                            //[ISSUE 14] produce without stock can never be marked Available
+                            if (newStatus == "Available" && quantity <= 0)
+                            {
+                                ShowEditError("Cannot mark this produce as Available because its quantity is 0. Update the quantity first.");
+                                break;
+                            }
                             if (ConfirmUpdate("Availability Status", availabilityStatus, newStatus)) availabilityStatus = newStatus;
                             break;
 
@@ -1788,6 +2372,15 @@ namespace Cornerstone
                             break;
                     }
 
+                    if (!SaveRecord())
+                    {
+                        produceName = previousName;
+                        pricePerUnit = previousPrice;
+                        quantity = previousQuantity;
+                        harvestDate = previousHarvestDate;
+                        availabilityStatus = previousAvailability;
+                        ShowEditError("Unable to save the inventory file. The attempted change was reverted.");
+                    }
                     Pause();
                 }
             }
@@ -1879,7 +2472,7 @@ namespace Cornerstone
                 Console.WriteLine("|                 ________________________                 |");
                 Console.WriteLine("|                |   LOCAL GOVERNMENT     |                |");
                 Console.WriteLine("|                |________________________|                |");
-                Console.WriteLine("|                  |  |  |  |  |  |                         |");
+                Console.WriteLine("|                  |  |  |  |  |  |                        |");
                 Console.ResetColor();
 
                 Console.ForegroundColor = ConsoleColor.Yellow;
@@ -1920,8 +2513,10 @@ namespace Cornerstone
                 string[] lines = text.Split(new[] { "\r\n", "\n" }, StringSplitOptions.None);
                 foreach (string line in lines)
                 {
-                    string display = line.Length > 54 ? line.Substring(0, 54) : line;
-                    Console.WriteLine("  | " + display.PadRight(54) + " |");
+                    foreach (string row in WrapText(line, 54))
+                    {
+                        Console.WriteLine("  | " + row.PadRight(54) + " |");
+                    }
                 }
                 Console.WriteLine("  +--------------------------------------------------------+");
                 Console.ResetColor();
@@ -1950,7 +2545,7 @@ namespace Cornerstone
                         Console.ForegroundColor = ConsoleColor.Cyan;
                         Console.WriteLine("|----------------------------------------------------------|");
                         Console.ResetColor();
-                        Console.WriteLine("| " + vehicle.GetSummary());
+                        WriteFrameRows(vehicle.GetSummary(), ConsoleColor.Gray, "", FrameTextWidth, true);
                     }
 
                     Console.ForegroundColor = ConsoleColor.Cyan;
@@ -2005,17 +2600,16 @@ namespace Cornerstone
                     Console.WriteLine("╠═════════════════════════════════════════════════════════════════════╣");
                     Console.ResetColor();
                     Console.ForegroundColor = ConsoleColor.Cyan;
-                    Console.WriteLine("║  [1]  View Available Orders                                          ║");
-                    Console.WriteLine("║  [2]  View Accepted Orders                                           ║");
-                    Console.WriteLine("║  [3]  Release Order                                                  ║");
-                    Console.WriteLine("║  [4]  View Vehicles                                                  ║");
-                    Console.WriteLine("║  [5]  View Completed Orders                                          ║");
-                    Console.WriteLine("║  [0]  Exit                                                           ║");
+                    Console.WriteLine("║  [1]  View Available Orders                                         ║");
+                    Console.WriteLine("║  [2]  View Accepted Orders                                          ║");
+                    Console.WriteLine("║  [3]  View Vehicles                                                 ║");
+                    Console.WriteLine("║  [4]  View Completed Orders                                         ║");
+                    Console.WriteLine("║  [0]  Exit                                                          ║");
                     Console.ResetColor();
                     Console.ForegroundColor = ConsoleColor.Yellow;
                     Console.WriteLine("╚═════════════════════════════════════════════════════════════════════╝");
                     Console.ResetColor();
-                    Console.Write("  Enter your choice: ");
+                    WriteChoicePrompt("Enter your choice: ");
 
                     string choice = Console.ReadLine() ?? "";
                     Console.WriteLine();
@@ -2031,14 +2625,10 @@ namespace Cornerstone
                             break;
 
                         case "3":
-                            ReleaseOrder();
-                            break;
-
-                        case "4":
                             ViewVehicles();
                             break;
 
-                        case "5":
+                        case "4":
                             ViewCompletedOrders();
                             break;
 
@@ -2048,11 +2638,12 @@ namespace Cornerstone
 
                         default:
                             Console.ForegroundColor = ConsoleColor.Red;
-                            Console.WriteLine("Invalid option. Please enter 1 to 5, or 0 to exit.\n");
+                            Console.WriteLine("  [!] Invalid option. Please enter 1 to 4, or 0 to exit.\n");
                             Console.ResetColor();
-                            break;
+                            Pause(71);
+                            continue;
                     }
-                    Pause();
+                    Pause(71);
 
                 }
             }
@@ -2092,7 +2683,7 @@ namespace Cornerstone
                         "[1]  Accept Order",
                         "[0]  Go Back");
 
-                    Console.Write("  Choose an option: ");
+                    WriteChoicePrompt("Choose an option: ");
 
                     string choice = Console.ReadLine() ?? "";
                     Console.WriteLine();
@@ -2109,7 +2700,7 @@ namespace Cornerstone
 
                         default:
                             Console.ForegroundColor = ConsoleColor.Red;
-                            Console.WriteLine("Invalid option. Please enter 1, or 0 to go back.\n");
+                            Console.WriteLine("  [!] Invalid option. Please enter 1, or 0 to go back.\n");
                             Console.ResetColor();
                             break;
                     }
@@ -2119,46 +2710,77 @@ namespace Cornerstone
             }
             public void AcceptAvailableOrder()
             {
-                Console.Clear();
-                ShowLguSection("ACCEPT ORDER", "ACCEPT AN AVAILABLE ORDER");
-                ShowLguPrompt("Enter Order ID to accept: ");
-
-                if (!int.TryParse(Console.ReadLine(), out int selectedID))
+                while (true)
                 {
-                    ShowLguError("Invalid Order ID.");
+                    Console.Clear();
+                    ShowLguSection("ACCEPT ORDER", "ACCEPT AN AVAILABLE ORDER");
+
+                    //the available orders are shown again here, so the Order ID does not have to be remembered
+                    bool found = false;
+
+                    foreach (Order order in OrderManager.GetOrders())
+                    {
+                        if (order.GetOrderStatus() == "Available")
+                        {
+                            ShowLguCard(order.GetSummary());
+                            found = true;
+                        }
+                    }
+
+                    if (!found)
+                    {
+                        ShowLguInfo("There are currently no available orders.");
+                        return;
+                    }
+
+                    ShowLguPrompt("Enter Order ID to accept (or 0 to go back): ");
+                    string input = (Console.ReadLine() ?? "").Trim();
+
+                    if (input == "0")
+                    {
+                        return;
+                    }
+
+                    if (!int.TryParse(input, out int selectedID))
+                    {
+                        ShowLguError("Invalid Order ID. Enter a numeric Order ID from the list, or 0 to go back.");
+                        Pause();
+                        continue;
+                    }
+
+                    Order selectedOrder = OrderManager.GetOrders().FirstOrDefault(
+                        order => order.GetOrderID() == selectedID &&
+                                 order.GetOrderStatus() == "Available"
+                    );
+
+                    if (selectedOrder == null)
+                    {
+                        ShowLguError("Order not found or is no longer available.");
+                        Pause();
+                        continue;
+                    }
+
+                    LGU assignedLGU = LGURepository.GetLGUs().FirstOrDefault(
+                        lgu => lgu.GetUserID() == userID
+                    );
+
+                    if (assignedLGU == null ||
+                        string.IsNullOrWhiteSpace(assignedLGU.GetLGULocation()))
+                    {
+                        ShowLguError("Unable to find the LGU's registered location.");
+                        return;
+                    }
+
+                    if (selectedOrder.AssignToLGU(userID, assignedLGU.GetLGULocation()))
+                    {
+                        ShowLguSuccess("Order successfully accepted!");
+                        ShowLguCard(selectedOrder.GetSummary());
+                    }
+                    else
+                    {
+                        ShowLguError("Unable to accept order.");
+                    }
                     return;
-                }
-
-                Order selectedOrder = OrderManager.GetOrders().FirstOrDefault(
-                    order => order.GetOrderID() == selectedID &&
-                             order.GetOrderStatus() == "Available"
-                );
-
-                if (selectedOrder == null)
-                {
-                    ShowLguError("Order not found or is no longer available.");
-                    return;
-                }
-
-                LGU assignedLGU = LGURepository.GetLGUs().FirstOrDefault(
-                    lgu => lgu.GetUserID() == userID
-                );
-
-                if (assignedLGU == null ||
-                    string.IsNullOrWhiteSpace(assignedLGU.GetLGULocation()))
-                {
-                    ShowLguError("Unable to find the LGU's registered location.");
-                    return;
-                }
-
-                if (selectedOrder.AssignToLGU(userID, assignedLGU.GetLGULocation()))
-                {
-                    ShowLguSuccess("Order successfully accepted!");
-                    ShowLguCard(selectedOrder.GetSummary());
-                }
-                else
-                {
-                    ShowLguError("Unable to accept order.");
                 }
             }
             public void ViewAcceptedAvailableOrder()
@@ -2192,7 +2814,7 @@ namespace Cornerstone
                         "[1]  Release Order",
                         "[0]  Go Back");
 
-                    Console.Write("  Choose an option: ");
+                    WriteChoicePrompt("Choose an option: ");
 
                     string choice = Console.ReadLine() ?? "";
                     Console.WriteLine();
@@ -2208,7 +2830,7 @@ namespace Cornerstone
 
                         default:
                             Console.ForegroundColor = ConsoleColor.Red;
-                            Console.WriteLine("Invalid option. Please enter 1, or 0 to go back.\n");
+                            Console.WriteLine("  [!] Invalid option. Please enter 1, or 0 to go back.\n");
                             Console.ResetColor();
                             break;
                     }
@@ -2239,9 +2861,16 @@ namespace Cornerstone
                     return;
                 }
 
-                ShowLguPrompt("Enter Order ID to release: ");
+                ShowLguPrompt("Enter Order ID to release (or 0 to go back): ");
 
-                if (!int.TryParse(Console.ReadLine(), out int selectedID))
+                string releaseInput = (Console.ReadLine() ?? "").Trim();
+
+                if (releaseInput == "0")
+                {
+                    return;
+                }
+
+                if (!int.TryParse(releaseInput, out int selectedID))
                 {
                     ShowLguError("Invalid Order ID.");
                     return;
@@ -2256,6 +2885,12 @@ namespace Cornerstone
                 if (selectedOrder == null)
                 {
                     ShowLguError("Order not found or cannot be released.");
+                    return;
+                }
+
+                if (!ConfirmYesNo("Release order " + selectedOrder.GetOrderID() + "? Other LGUs will be able to accept it."))
+                {
+                    ShowLguInfo("Release cancelled. Nothing was changed.");
                     return;
                 }
 
@@ -2286,7 +2921,7 @@ namespace Cornerstone
                         "[3]  Update Vehicle",
                         "[0]  Go Back");
 
-                    Console.Write("  Choose an option: ");
+                    WriteChoicePrompt("Choose an option: ");
 
                     string choice = Console.ReadLine() ?? "";
                     Console.WriteLine();
@@ -2311,7 +2946,7 @@ namespace Cornerstone
 
                         default:
                             Console.ForegroundColor = ConsoleColor.Red;
-                            Console.WriteLine("Invalid option. Please enter 1 to 3, or 0 to go back.\n");
+                            Console.WriteLine("  [!] Invalid option. Please enter 1 to 3, or 0 to go back.\n");
                             Console.ResetColor();
                             break;
                     }
@@ -2323,6 +2958,7 @@ namespace Cornerstone
             {
                 Console.Clear();
                 ShowLguSection("ADD VEHICLE", "REGISTER A NEW VEHICLE");
+                ShowLguInfo("Enter 0 at any prompt to cancel.\n");
                 string plateNumber = "";
                 string model = "";
                 string vehicleType = "";
@@ -2334,6 +2970,12 @@ namespace Cornerstone
                 {
                     Console.Write("Enter Plate Number: ");
                     plateNumber = Console.ReadLine() ?? "";
+
+                    if (plateNumber.Trim() == "0")
+                    {
+                        ShowLguInfo("Add vehicle cancelled. Nothing was saved.");
+                        return;
+                    }
 
                     if (string.IsNullOrWhiteSpace(plateNumber))
                     {
@@ -2350,6 +2992,12 @@ namespace Cornerstone
                     Console.Write("Enter Vehicle Model: ");
                     model = Console.ReadLine() ?? "";
 
+                    if (model.Trim() == "0")
+                    {
+                        ShowLguInfo("Add vehicle cancelled. Nothing was saved.");
+                        return;
+                    }
+
                     if (string.IsNullOrWhiteSpace(model))
                     {
                         ShowLguError("Invalid vehicle model.");
@@ -2364,6 +3012,12 @@ namespace Cornerstone
                 {
                     Console.Write("Enter Vehicle Type: ");
                     vehicleType = Console.ReadLine() ?? "";
+
+                    if (vehicleType.Trim() == "0")
+                    {
+                        ShowLguInfo("Add vehicle cancelled. Nothing was saved.");
+                        return;
+                    }
 
                     if (string.IsNullOrWhiteSpace(vehicleType))
                     {
@@ -2380,9 +3034,15 @@ namespace Cornerstone
                     Console.Write("Enter Vehicle Capacity (in KG): ");
                     string input = Console.ReadLine() ?? "";
 
-                    if (!decimal.TryParse(input, out capacity) || capacity <= 0)
+                    if (input.Trim() == "0")
                     {
-                        ShowLguError("Invalid capacity. Please enter a positive number.");
+                        ShowLguInfo("Add vehicle cancelled. Nothing was saved.");
+                        return;
+                    }
+
+                    if (!decimal.TryParse(input, out capacity) || capacity <= 0 || capacity > MaxVehicleCapacityKg)
+                    {
+                        ShowLguError("Invalid capacity. Enter a number greater than 0 and at most " + MaxVehicleCapacityKg.ToString("N0") + " kg.");
                         continue;
                     }
 
@@ -2439,15 +3099,31 @@ namespace Cornerstone
                         continue;
                     }
 
+                    //[ISSUE 17] the vehicle must belong to this LGU, and the checks use that exact vehicle object instead of a globally matching ID
+                    if (vehicleToRemove.lguID != userID)
+                    {
+                        ShowLguError("That vehicle does not belong to your LGU.");
+                        Pause();
+                        continue;
+                    }
+
                     bool isAssigned = DriverManager.GetDrivers().Any(driver =>
-                        driver.GetAssignedVehicle() != null && driver.GetAssignedVehicle().vehicleID == vehicleID);
+                        driver.GetAssignedVehicle() == vehicleToRemove);
                     bool isInActiveTrip = DriverManager.GetDrivers().Any(driver =>
-                        driver.GetCurrentTrip() != null && driver.GetCurrentTrip().vehicleID == vehicleID &&
+                        driver.GetCurrentTrip() != null && driver.GetCurrentTrip().vehicleID == vehicleToRemove.vehicleID &&
+                        driver.GetAssignedVehicle() == vehicleToRemove &&
                         driver.GetCurrentTrip().IsActive());
 
                     if (isAssigned || isInActiveTrip)
                     {
                         ShowLguError("Cannot remove this vehicle because it is assigned to a driver or used in an active trip.");
+                        Pause();
+                        continue;
+                    }
+
+                    if (!ConfirmYesNo("Remove vehicle ID " + vehicleToRemove.vehicleID + " (" + vehicleToRemove.plateNumber + ")? This cannot be undone."))
+                    {
+                        ShowLguInfo("Removal cancelled. Nothing was changed.");
                         Pause();
                         continue;
                     }
@@ -2534,7 +3210,7 @@ namespace Cornerstone
                         "[1]  Manage Transaction and Payment",
                         "[0]  Go Back");
 
-                    Console.Write("  Choose an option: ");
+                    WriteChoicePrompt("Choose an option: ");
 
                     string choice = Console.ReadLine() ?? "";
                     Console.WriteLine();
@@ -2550,7 +3226,7 @@ namespace Cornerstone
 
                         default:
                             Console.ForegroundColor = ConsoleColor.Red;
-                            Console.WriteLine("Invalid option. Please enter 1, or 0 to go back.\n");
+                            Console.WriteLine("  [!] Invalid option. Please enter 1, or 0 to go back.\n");
                             Console.ResetColor();
                             break;
                     }
@@ -2619,9 +3295,9 @@ namespace Cornerstone
                 Console.ResetColor();
                 ShowLguCard($"Transaction ID: {selectedTransaction.GetTransactionID()}\n" +
                             $"Order ID: {selectedTransaction.GetOrderID()}\n" +
-                            $"Product Amount: PHP {selectedTransaction.GetProductAmount():N2}\n" +
-                            $"Transport Fee: PHP {selectedTransaction.GetTransportFee():N2}\n" +
-                            $"Total Amount: PHP {selectedTransaction.GetTotalAmount():N2}\n" +
+                            $"Product Amount: {FormatPeso(selectedTransaction.GetProductAmount())}\n" +
+                            $"Transport Fee: {FormatPeso(selectedTransaction.GetTransportFee())}\n" +
+                            $"Total Amount: {FormatPeso(selectedTransaction.GetTotalAmount())}\n" +
                             $"Payment Method: {selectedTransaction.GetPaymentMethod()}\n" +
                             $"Payment Status: {selectedTransaction.GetPaymentStatus()}\n" +
                             $"Transaction Date: {selectedTransaction.GetTransactionDate():dd/MM/yyyy hh:mm tt}");
@@ -2636,7 +3312,7 @@ namespace Cornerstone
                     "[1]  Record Payment",
                     "[0]  Go Back");
 
-                Console.Write("  Choose an option: ");
+                WriteChoicePrompt("Choose an option: ");
 
                 string paymentChoice = Console.ReadLine() ?? "";
 
@@ -2655,9 +3331,10 @@ namespace Cornerstone
                 ShowLguOptions("PAYMENT METHOD",
                     "[1]  Cash",
                     "[2]  Bank Transfer",
-                    "[3]  E-Wallet");
+                    "[3]  E-Wallet",
+                    "[0]  Go Back");
 
-                Console.Write("  Choose payment method: ");
+                WriteChoicePrompt("Choose payment method: ");
 
                 string methodChoice = Console.ReadLine() ?? "";
 
@@ -2677,6 +3354,9 @@ namespace Cornerstone
                         paymentMethod = "E-Wallet";
                         break;
 
+                    case "0":
+                        return;
+
                     default:
                         ShowLguError("Invalid payment method.");
                         return;
@@ -2688,7 +3368,15 @@ namespace Cornerstone
                     return;
                 }
 
-                ShowLguSuccess("Payment method set to " + paymentMethod + ".");
+                //[ISSUE 16] the method was only being saved, the status was never changed. Recording the payment now marks the same Transaction object as Paid
+                //(no new Transaction is created, so there are no duplicates, and the status shows when the record is displayed again)
+                if (!selectedTransaction.MarkAsPaid())
+                {
+                    ShowLguError("The payment method was set, but the transaction could not be marked as Paid.");
+                    return;
+                }
+
+                ShowLguSuccess("Payment recorded using " + paymentMethod + ". Payment status: " + selectedTransaction.GetPaymentStatus() + ".");
             }
 
         }
@@ -2814,24 +3502,25 @@ namespace Cornerstone
                     Console.WriteLine("|                |________________________|                |");
                     Console.WriteLine("|                    O              O                      |");
                     Console.WriteLine("+----------------------------------------------------------+");
-                    Console.WriteLine($"|  VEHICLE ID: {vehicleID,-43}|");
-                    Console.WriteLine($"|  PLATE: {plateNumber,-48}|");
-                    Console.WriteLine($"|  MODEL: {model,-48}|");
-                    Console.WriteLine($"|  TYPE: {vehicleType,-49}|");
-                    Console.WriteLine($"|  CAPACITY: {(capacity + "kg"),-45}|");
-                    Console.WriteLine($"|  STATUS: {vehicleStatus,-50}|");
+                    WriteFrameRows("VEHICLE ID: " + vehicleID, ConsoleColor.Cyan);
+                    WriteFrameRows("PLATE: " + plateNumber, ConsoleColor.Cyan);
+                    WriteFrameRows("MODEL: " + model, ConsoleColor.Cyan);
+                    WriteFrameRows("TYPE: " + vehicleType, ConsoleColor.Cyan);
+                    WriteFrameRows("CAPACITY: " + capacity + "kg", ConsoleColor.Cyan);
+                    WriteFrameRows("STATUS: " + vehicleStatus, ConsoleColor.Cyan);
+                    Console.ForegroundColor = ConsoleColor.Cyan;
                     Console.WriteLine("+----------------------------------------------------------+");
                     Console.ResetColor();
                     Console.ForegroundColor = ConsoleColor.Yellow;
-                    Console.WriteLine("|                    SELECT FIELD TO EDIT                   |");
+                    Console.WriteLine("|                    SELECT FIELD TO EDIT                  |");
                     Console.WriteLine("+==========================================================+");
                     Console.ResetColor();
                     Console.ForegroundColor = ConsoleColor.Cyan;
-                    Console.WriteLine("|  [1]  Plate Number                                        |");
-                    Console.WriteLine("|  [2]  Vehicle Model                                       |");
-                    Console.WriteLine("|  [3]  Vehicle Type                                        |");
-                    Console.WriteLine("|  [4]  Capacity (in KG)                                    |");
-                    Console.WriteLine("|  [0]  Back to Vehicle Menu                                |");
+                    Console.WriteLine("|  [1]  Plate Number                                       |");
+                    Console.WriteLine("|  [2]  Vehicle Model                                      |");
+                    Console.WriteLine("|  [3]  Vehicle Type                                       |");
+                    Console.WriteLine("|  [4]  Capacity (in KG)                                   |");
+                    Console.WriteLine("|  [0]  Back to Vehicle Menu                               |");
                     Console.ResetColor();
                     Console.ForegroundColor = ConsoleColor.Yellow;
                     Console.WriteLine("+==========================================================+");
@@ -2869,9 +3558,9 @@ namespace Cornerstone
                             Console.Write($"Current Capacity: {capacity}kg\nEnter new Capacity in KG (or 0 to cancel): ");
                             string capacityInput = Console.ReadLine() ?? "";
                             if (capacityInput.Trim().ToUpper() == "0") break;
-                            if (!decimal.TryParse(capacityInput, out decimal newCapacity) || newCapacity <= 0)
+                            if (!decimal.TryParse(capacityInput, out decimal newCapacity) || newCapacity <= 0 || newCapacity > MaxVehicleCapacityKg)
                             {
-                                ShowVehicleEditError("Invalid capacity. Enter a number greater than 0.");
+                                ShowVehicleEditError("Invalid capacity. Enter a number greater than 0 and at most " + MaxVehicleCapacityKg.ToString("N0") + " kg.");
                                 break;
                             }
                             if (ConfirmUpdate("Capacity", $"{capacity}kg", $"{newCapacity}kg")) capacity = newCapacity;
@@ -3023,7 +3712,7 @@ namespace Cornerstone
                 Console.ForegroundColor = ConsoleColor.Cyan;
                 Console.WriteLine("|----------------------------------------------------------|");
                 Console.ResetColor();
-                Console.WriteLine("| " + summary);
+                WriteFrameRows(summary, ConsoleColor.Gray, "", FrameTextWidth, true);
             }
 
             private void ShowDriverListEnd()
@@ -3063,8 +3752,10 @@ namespace Cornerstone
                 string[] lines = text.Split(new[] { "\r\n", "\n" }, StringSplitOptions.None);
                 foreach (string line in lines)
                 {
-                    string display = line.Length > 54 ? line.Substring(0, 54) : line;
-                    Console.WriteLine("  | " + display.PadRight(54) + " |");
+                    foreach (string row in WrapText(line, 54))
+                    {
+                        Console.WriteLine("  | " + row.PadRight(54) + " |");
+                    }
                 }
                 Console.WriteLine("  +--------------------------------------------------------+");
                 Console.ResetColor();
@@ -3140,7 +3831,7 @@ namespace Cornerstone
                     Console.ForegroundColor = ConsoleColor.Yellow;
                     Console.WriteLine("╚═════════════════════════════════════════════════════════════════════╝");
                     Console.ResetColor();
-                    Console.Write("  Enter your choice: ");
+                    WriteChoicePrompt("Enter your choice: ");
 
                     string choice = Console.ReadLine() ?? "";
                     Console.WriteLine();
@@ -3165,11 +3856,12 @@ namespace Cornerstone
 
                         default:
                             Console.ForegroundColor = ConsoleColor.Red;
-                            Console.WriteLine("Invalid option. Please enter 1 to 3, or 0 to exit.\n");
+                            Console.WriteLine("  [!] Invalid option. Please enter 1 to 3, or 0 to exit.\n");
                             Console.ResetColor();
-                            break;
+                            Pause(71);
+                            continue;
                     }
-                    Pause();
+                    Pause(71);
 
                 }
             }
@@ -3199,7 +3891,7 @@ namespace Cornerstone
                         "[2]  Release Vehicle",
                         "[0]  Go Back");
 
-                    Console.Write("  Choose an option: ");
+                    WriteChoicePrompt("Choose an option: ");
 
                     string choice = Console.ReadLine() ?? "";
                     Console.WriteLine();
@@ -3220,7 +3912,7 @@ namespace Cornerstone
 
                         default:
                             Console.ForegroundColor = ConsoleColor.Red;
-                            Console.WriteLine("Invalid option. Please enter 1 or 2, or 0 to go back.\n");
+                            Console.WriteLine("  [!] Invalid option. Please enter 1 or 2, or 0 to go back.\n");
                             Console.ResetColor();
                             break;
                     }
@@ -3260,9 +3952,16 @@ namespace Cornerstone
                 ShowDriverListEnd();
 
                 Console.WriteLine();
-                ShowDriverPrompt("Enter Vehicle ID: ");
+                ShowDriverPrompt("Enter Vehicle ID (or 0 to go back): ");
 
-                if (!int.TryParse(Console.ReadLine(), out int selectedID))
+                string vehicleInput = (Console.ReadLine() ?? "").Trim();
+
+                if (vehicleInput == "0")
+                {
+                    return;
+                }
+
+                if (!int.TryParse(vehicleInput, out int selectedID))
                 {
                     ShowDriverError("Invalid Vehicle ID.");
                     return;
@@ -3343,7 +4042,7 @@ namespace Cornerstone
                         "[1]  Accept Order",
                         "[0]  Go Back");
 
-                    Console.Write("  Choose an option: ");
+                    WriteChoicePrompt("Choose an option: ");
                     string choice = Console.ReadLine() ?? "";
                     Console.WriteLine();
 
@@ -3366,7 +4065,7 @@ namespace Cornerstone
 
                         default:
                             Console.ForegroundColor = ConsoleColor.Red;
-                            Console.WriteLine("Invalid option. Please enter 1, or 0 to go back.\n");
+                            Console.WriteLine("  [!] Invalid option. Please enter 1, or 0 to go back.\n");
                             Console.ResetColor();
                             break;
                     }
@@ -3555,7 +4254,7 @@ namespace Cornerstone
                         {
                             ShowDriverOptions("TRIP OPTIONS",
                                 "[0]  Go Back");
-                            Console.Write("  Choose an option: ");
+                            WriteChoicePrompt("Choose an option: ");
 
                             string backChoice = Console.ReadLine() ?? "";
 
@@ -3575,7 +4274,7 @@ namespace Cornerstone
                             "[2]  Start Trip",
                             "[3]  End Trip",
                             "[0]  Go Back");
-                        Console.Write("  Choose an option: ");
+                        WriteChoicePrompt("Choose an option: ");
 
                         string choice = Console.ReadLine() ?? "";
                         Console.WriteLine();
@@ -3599,7 +4298,7 @@ namespace Cornerstone
 
                             default:
                                 Console.ForegroundColor = ConsoleColor.Red;
-                                Console.WriteLine("Invalid option. Please enter 1 to 3, or 0 to go back.\n");
+                                Console.WriteLine("  [!] Invalid option. Please enter 1 to 3, or 0 to go back.\n");
                                 Console.ResetColor();
                                 break;
                         }
@@ -3643,6 +4342,19 @@ namespace Cornerstone
                 if (!int.TryParse(input, out int selectedID))
                 {
                     ShowDriverError("Invalid Order ID.");
+                    return;
+                }
+
+                if (!orders.Any(o => o.GetOrderID() == selectedID))
+                {
+                    ShowDriverError("Order " + selectedID + " is not on your trip.");
+                    return;
+                }
+
+                //[ISSUE E] nothing changes unless the Driver answers Y. The order record itself is never deleted, it only leaves this trip
+                if (!ConfirmYesNo("Remove order " + selectedID + " from your trip? The order is not deleted, it goes back to the available orders of your LGU."))
+                {
+                    ShowDriverInfo("Removal cancelled. Nothing was changed.");
                     return;
                 }
 
@@ -3925,6 +4637,7 @@ namespace Cornerstone
             public void SetOrderStatus(string status)
             {
                 orderStatus = status;
+                OrderManager.Save();
             }
 
             //Harvester things
@@ -3950,6 +4663,7 @@ namespace Cornerstone
                 }
 
                 orderStatus = "Processing";
+                OrderManager.Save();
                 return true;
             }
             public int? GetLGUID()
@@ -3968,6 +4682,7 @@ namespace Cornerstone
                 lguID = selectedLGUID;
                 destinationLocation = selectedDestination;
                 orderStatus = "Processing";
+                OrderManager.Save();
 
                 return true;
             }
@@ -3982,6 +4697,7 @@ namespace Cornerstone
                 lguID = null;
                 destinationLocation = "Waiting";
                 orderStatus = "Available";
+                OrderManager.Save();
 
                 return true;
             }
@@ -4007,6 +4723,7 @@ namespace Cornerstone
                 this.driverID = driverID;
                 this.tripID = tripID;
                 orderStatus = "Accepted";
+                OrderManager.Save();
 
                 return true;
             }
@@ -4022,10 +4739,78 @@ namespace Cornerstone
                 driverID = null;
                 tripID = null;
                 orderStatus = "Processing";
+                OrderManager.Save();
 
                 return true;
             }
 
+
+            //[ISSUE F] one line of orders.txt. Trips and drivers are not saved, so only the order itself is written
+            public string ToRecord()
+            {
+                return string.Join("|", new string[]
+                {
+                    orderID.ToString(Inv),
+                    harvesterID.ToString(Inv),
+                    produceID.ToString(Inv),
+                    quantityOrdered.ToString("R", Inv),
+                    totalPrice.ToString(Inv),
+                    orderStatus,
+                    orderDate.ToString("o", Inv),
+                    Uri.EscapeDataString(originLocation ?? ""),
+                    Uri.EscapeDataString(destinationLocation ?? ""),
+                    lguID.HasValue ? lguID.Value.ToString(Inv) : ""
+                });
+            }
+
+            //returns null for a line that cannot be read, so one bad line never stops the others from loading
+            public static Order FromRecord(string line)
+            {
+                try
+                {
+                    string[] p = line.Split('|');
+                    if (p.Length < 10)
+                    {
+                        return null;
+                    }
+
+                    Order loaded = new Order(
+                        int.Parse(p[0], Inv),
+                        int.Parse(p[1], Inv),
+                        int.Parse(p[2], Inv),
+                        double.Parse(p[3], Inv),
+                        decimal.Parse(p[4], Inv),
+                        p[5],
+                        DateTime.Parse(p[6], Inv, System.Globalization.DateTimeStyles.RoundtripKind),
+                        Uri.UnescapeDataString(p[7]),
+                        Uri.UnescapeDataString(p[8]));
+
+                    if (int.TryParse(p[9], System.Globalization.NumberStyles.Integer, Inv, out int savedLguID))
+                    {
+                        loaded.lguID = savedLguID;
+                    }
+
+                    //drivers and trips are not saved, so an order that was assigned to a trip goes back to the LGU as Processing
+                    if (loaded.orderStatus == "Accepted" || loaded.orderStatus == "Ongoing")
+                    {
+                        loaded.orderStatus = "Processing";
+                    }
+
+                    return loaded;
+                }
+                catch (FormatException)
+                {
+                    return null;
+                }
+                catch (OverflowException)
+                {
+                    return null;
+                }
+                catch (ArgumentException)
+                {
+                    return null;
+                }
+            }
 
             public string GetSummary()
             {
@@ -4033,7 +4818,7 @@ namespace Cornerstone
                        $"Harvester ID: {harvesterID}\n" +
                        $"Produce ID: {produceID}\n" +
                        $"Quantity Ordered: {quantityOrdered}\n" +
-                       $"Total Price: {totalPrice:C}\n" +
+                       $"Total Price: {FormatPeso(totalPrice)}\n" +
                        $"Order Status: {orderStatus}\n" +
                        $"Order Date: {orderDate:d}\n" +
                        $"Origin: {originLocation}\n" +
@@ -4054,6 +4839,7 @@ namespace Cornerstone
                 }
 
                 orderStatus = "Cancelled";
+                OrderManager.Save();
                 return true;
             }
         }
@@ -4061,14 +4847,61 @@ namespace Cornerstone
         {
             private static List<Order> orderList = new List<Order>();
 
+            private const string OrdersFilePath = "orders.txt";
+            private static bool loading = false;
+
             public static void AddOrder(Order order)
             {
                 orderList.Add(order);
+                Save();
             }
 
             public static List<Order> GetOrders()
             {
                 return orderList;
+            }
+
+            //[ISSUE F] orders are loaded once when the program starts
+            public static void Load()
+            {
+                loading = true;
+                try
+                {
+                    if (!File.Exists(OrdersFilePath))
+                    {
+                        return;
+                    }
+
+                    foreach (string line in File.ReadAllLines(OrdersFilePath))
+                    {
+                        if (string.IsNullOrWhiteSpace(line))
+                        {
+                            continue;
+                        }
+
+                        Order loaded = Order.FromRecord(line);
+                        if (loaded != null && !orderList.Any(o => o.GetOrderID() == loaded.GetOrderID()))
+                        {
+                            orderList.Add(loaded);
+                        }
+                    }
+                }
+                catch (IOException)
+                {
+                }
+                finally
+                {
+                    loading = false;
+                }
+            }
+
+            public static void Save()
+            {
+                if (loading)
+                {
+                    return;
+                }
+                SaveLinesSafely(OrdersFilePath, orderList.Select(order => order.ToRecord()));
             }
         }
 
@@ -4160,7 +4993,13 @@ namespace Cornerstone
                     return false;
                 }
 
+                string previousMethod = paymentMethod;
                 paymentMethod = method;
+                if (!TransactionManager.Save())
+                {
+                    paymentMethod = previousMethod;
+                    return false;
+                }
                 return true;
             }
             public bool MarkAsPaid()
@@ -4171,7 +5010,81 @@ namespace Cornerstone
                 }
 
                 paymentStatus = "Paid";
+                if (!TransactionManager.Save())
+                {
+                    paymentStatus = "Unpaid";
+                    return false;
+                }
                 return true;
+            }
+
+            //[ISSUE F] constructor used only when a saved transaction is loaded: it keeps the saved amounts and does not calculate anything again
+            private Transaction(int transactionID, int orderID, decimal productAmount, decimal transportFee,
+                decimal totalAmount, string paymentMethod, string paymentStatus, DateTime transactionDate)
+            {
+                this.transactionID = transactionID;
+                this.orderID = orderID;
+                this.productAmount = productAmount;
+                this.transportFee = transportFee;
+                this.totalAmount = totalAmount;
+                this.paymentMethod = paymentMethod;
+                this.paymentStatus = paymentStatus;
+                this.transactionDate = transactionDate;
+            }
+
+            public string ToRecord()
+            {
+                return string.Join("|", new string[]
+                {
+                    transactionID.ToString(Inv),
+                    orderID.ToString(Inv),
+                    productAmount.ToString(Inv),
+                    transportFee.ToString(Inv),
+                    totalAmount.ToString(Inv),
+                    Uri.EscapeDataString(paymentMethod ?? "Not Set"),
+                    paymentStatus,
+                    transactionDate.ToString("o", Inv)
+                });
+            }
+
+            public static Transaction FromRecord(string line)
+            {
+                try
+                {
+                    string[] p = line.Split('|');
+                    if (p.Length < 8)
+                    {
+                        return null;
+                    }
+
+                    string status = p[6];
+                    if (status != "Paid" && status != "Unpaid")
+                    {
+                        return null;
+                    }
+
+                    return new Transaction(
+                        int.Parse(p[0], Inv),
+                        int.Parse(p[1], Inv),
+                        decimal.Parse(p[2], Inv),
+                        decimal.Parse(p[3], Inv),
+                        decimal.Parse(p[4], Inv),
+                        Uri.UnescapeDataString(p[5]),
+                        status,
+                        DateTime.Parse(p[7], Inv, System.Globalization.DateTimeStyles.RoundtripKind));
+                }
+                catch (FormatException)
+                {
+                    return null;
+                }
+                catch (OverflowException)
+                {
+                    return null;
+                }
+                catch (ArgumentException)
+                {
+                    return null;
+                }
             }
 
 
@@ -4180,6 +5093,69 @@ namespace Cornerstone
         {
             private static List<Transaction> transactionList = new List<Transaction>();
             private static int nextTransactionID = 1;
+            private const string TransactionsFilePath = "transactions.txt";
+            private static bool loading = false;
+
+            //[ISSUE F] transactions (including their Paid / Unpaid status) are loaded once when the program starts.
+            //A transaction whose ID or Order ID is already loaded is skipped, so nothing is duplicated
+            public static void Load()
+            {
+                loading = true;
+                try
+                {
+                    if (File.Exists(TransactionsFilePath))
+                    {
+                        foreach (string line in File.ReadAllLines(TransactionsFilePath))
+                        {
+                            if (string.IsNullOrWhiteSpace(line))
+                            {
+                                continue;
+                            }
+
+                            Transaction loaded = Transaction.FromRecord(line);
+                            if (loaded != null &&
+                                !transactionList.Any(t => t.GetTransactionID() == loaded.GetTransactionID() ||
+                                                          t.GetOrderID() == loaded.GetOrderID()))
+                            {
+                                transactionList.Add(loaded);
+                            }
+                        }
+                    }
+                }
+                catch (IOException)
+                {
+                }
+                finally
+                {
+                    loading = false;
+                }
+
+                int highestID = transactionList.Count == 0 ? 0 : transactionList.Max(t => t.GetTransactionID());
+                nextTransactionID = Math.Max(nextTransactionID, Math.Max(CounterStore.Read("transaction"), highestID + 1));
+            }
+
+            public static bool Save()
+            {
+                if (loading)
+                {
+                    return false;
+                }
+                if (!SaveLinesSafely(TransactionsFilePath, transactionList.Select(t => t.ToRecord())))
+                {
+                    return false;
+                }
+                CounterStore.Write("transaction", nextTransactionID);
+                return true;
+            }
+
+            //a completed order always has its transaction. This creates the ones that are missing (for example after an interrupted save) and never a second one
+            public static void CreateMissingTransactions()
+            {
+                foreach (Order order in OrderManager.GetOrders().Where(o => o.GetOrderStatus() == "Completed").ToList())
+                {
+                    CreateTransaction(order);
+                }
+            }
 
             public static bool CreateTransaction(Order order)
             {
@@ -4210,7 +5186,12 @@ namespace Cornerstone
 
                 transactionList.Add(transaction);
                 nextTransactionID++;
-
+                if (!Save())
+                {
+                    transactionList.Remove(transaction);
+                    nextTransactionID--;
+                    return false;
+                }
                 return true;
             }
             public static List<Transaction> GetTransactions()
@@ -4224,42 +5205,51 @@ namespace Cornerstone
         {
             LGURepository.Initialize();
 
+            //[ISSUE F] saved orders and transactions are loaded before anything is shown
+            OrderManager.Load();
+            Harvester.RestoreCounters();
+            TransactionManager.Load();
+            TransactionManager.CreateMissingTransactions();
+
             while (true)
             {
                 Console.Clear();
 
+                //[ISSUE A/B] the start menu is centered like the login and registration screens, and its prompts use the same left margin
+                string pad = new string(' ', Math.Max(0, (Console.WindowWidth - 71) / 2));
+
                 Console.ForegroundColor = ConsoleColor.Yellow;
-                Console.WriteLine("╔═════════════════════════════════════════════════════════════════════╗");
-                Console.WriteLine("║                           CORNERSTONE                               ║");
-                Console.WriteLine("╠═════════════════════════════════════════════════════════════════════╣");
-                Console.WriteLine("║                                                                     ║");
-                Console.WriteLine(@"║              _________                  _________                   ║");
-                Console.WriteLine(@"║             /         \                /         \                  ║");
-                Console.WriteLine(@"║            /  _____    \______________/   _____   \                 ║");
-                Console.WriteLine(@"║           |  |     |   |    FRESH   |  |     |  |                   ║");
-                Console.WriteLine(@"║           |  |_____|   |   PRODUCE      |  |_____|  |               ║");
-                Console.WriteLine(@"║           |____________|________________|__________|                ║");
-                Console.WriteLine(@"║                 ||                              ||                  ║");
-                Console.WriteLine(@"║                /  \                            /  \                 ║");
-                Console.WriteLine(@"║               (____)                          (____)                ║");
-                Console.WriteLine("║                                                                     ║");
-                Console.WriteLine("╠═════════════════════════════════════════════════════════════════════╣");
+                Console.WriteLine(pad + "╔═════════════════════════════════════════════════════════════════════╗");
+                Console.WriteLine(pad + "║                           CORNERSTONE                               ║");
+                Console.WriteLine(pad + "╠═════════════════════════════════════════════════════════════════════╣");
+                Console.WriteLine(pad + "║                                                                     ║");
+                Console.WriteLine(pad + @"║              _________                  _________                   ║");
+                Console.WriteLine(pad + @"║             /         \                /         \                  ║");
+                Console.WriteLine(pad + @"║            /  _____    \______________/   _____   \                 ║");
+                Console.WriteLine(pad + @"║           |  |     |   |    FRESH   |  |     |  |                   ║");
+                Console.WriteLine(pad + @"║           |  |_____|   |   PRODUCE      |  |_____|  |               ║");
+                Console.WriteLine(pad + @"║           |____________|________________|__________|                ║");
+                Console.WriteLine(pad + @"║                 ||                              ||                  ║");
+                Console.WriteLine(pad + @"║                /  \                            /  \                 ║");
+                Console.WriteLine(pad + @"║               (____)                          (____)                ║");
+                Console.WriteLine(pad + "║                                                                     ║");
+                Console.WriteLine(pad + "╠═════════════════════════════════════════════════════════════════════╣");
                 Console.ResetColor();
 
                 Console.ForegroundColor = ConsoleColor.Cyan;
-                Console.WriteLine("║                         WELCOME TO THE SYSTEM                       ║");
-                Console.WriteLine("║                                                                     ║");
-                Console.WriteLine("║  [1]  Log In                                                        ║");
-                Console.WriteLine("║  [2]  Register                                                      ║");
-                Console.WriteLine("║  [0]  Exit Program                                                  ║");
+                Console.WriteLine(pad + "║                         WELCOME TO THE SYSTEM                       ║");
+                Console.WriteLine(pad + "║                                                                     ║");
+                Console.WriteLine(pad + "║  [1]  Log In                                                        ║");
+                Console.WriteLine(pad + "║  [2]  Register                                                      ║");
+                Console.WriteLine(pad + "║  [0]  Exit Program                                                  ║");
                 Console.ResetColor();
 
                 Console.ForegroundColor = ConsoleColor.Yellow;
-                Console.WriteLine("╚═════════════════════════════════════════════════════════════════════╝");
+                Console.WriteLine(pad + "╚═════════════════════════════════════════════════════════════════════╝");
                 Console.ResetColor();
 
                 Console.ForegroundColor = ConsoleColor.Yellow;
-                Console.Write("  > Choose an option: ");
+                Console.Write(pad + "  > Choose an option: ");
                 Console.ResetColor();
                 string choice = Console.ReadLine() ?? "";
 
@@ -4327,7 +5317,7 @@ namespace Cornerstone
                         }
 
                         loggedInUser.Logout();
-                        Pause();
+                        Pause(71, Math.Max(0, (Console.WindowWidth - 71) / 2));
                         break;
 
                     case "2":
@@ -4337,21 +5327,21 @@ namespace Cornerstone
                     case "0":
                         Console.Clear();
                         Console.ForegroundColor = ConsoleColor.Green;
-                        Console.WriteLine("╔═════════════════════════════════════════════════════════════════════╗");
-                        Console.WriteLine("║                                                                     ║");
-                        Console.WriteLine("║                    THANK YOU FOR USING CORNERSTONE                  ║");
-                        Console.WriteLine("║                                                                     ║");
-                        Console.WriteLine("║                      KEEPING EVERYONE CONNECTED                     ║");
-                        Console.WriteLine("║                                                                     ║");
-                        Console.WriteLine("╚═════════════════════════════════════════════════════════════════════╝");
+                        Console.WriteLine(pad + "╔═════════════════════════════════════════════════════════════════════╗");
+                        Console.WriteLine(pad + "║                                                                     ║");
+                        Console.WriteLine(pad + "║                    THANK YOU FOR USING CORNERSTONE                  ║");
+                        Console.WriteLine(pad + "║                                                                     ║");
+                        Console.WriteLine(pad + "║                      KEEPING EVERYONE CONNECTED                     ║");
+                        Console.WriteLine(pad + "║                                                                     ║");
+                        Console.WriteLine(pad + "╚═════════════════════════════════════════════════════════════════════╝");
                         Console.ResetColor();
                         return;
 
                     default:
                         Console.ForegroundColor = ConsoleColor.Red;
-                        Console.WriteLine("\n  [!] Invalid option. Please enter 1, 2, or 0.");
+                        Console.WriteLine("\n" + pad + "  [!] Invalid option. Please enter 1, 2, or 0.");
                         Console.ResetColor();
-                        Pause();
+                        Pause(71, pad.Length);
                         break;
                 }
             }
