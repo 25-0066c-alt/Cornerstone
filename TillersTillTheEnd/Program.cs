@@ -4081,10 +4081,9 @@ namespace Cornerstone
                     return;
                 }
 
-                if (currentTrip != null &&
-                    currentTrip.GetTripStatus() != "Preparing")
+                if (currentTrip != null && !currentTrip.IsActive())
                 {
-                    ShowDriverWarning("You already have a trip in progress.");
+                    ShowDriverWarning("Your current trip is not active.");
                     return;
                 }
 
@@ -4173,6 +4172,13 @@ namespace Cornerstone
                     currentTrip = targetTrip;
                     tripList.Add(currentTrip);
                     nextTrip++;
+                }
+
+                // If the trip is already ongoing,
+                // the newly accepted order must also be ongoing.
+                if (targetTrip.GetTripStatus() == "Ongoing")
+                {
+                    selectedOrder.SetOrderStatus("Ongoing");
                 }
 
                 ShowDriverSuccess("Order successfully added to your trip!");
@@ -4528,7 +4534,8 @@ namespace Cornerstone
             //capacity handling
             public bool AddOrder(Order order)
             {
-                if (order == null || tripStatus != "Preparing")
+                if (order == null ||
+                    (tripStatus != "Preparing" && tripStatus != "Ongoing"))
                 {
                     return false;
                 }
