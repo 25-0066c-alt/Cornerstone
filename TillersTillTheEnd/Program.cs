@@ -301,7 +301,7 @@ namespace Cornerstone
             //left padding that centers a 71 character wide box in the console window
             private static string UiPad
             {
-                get { return new string(' ', Math.Max(0, (Console.WindowWidth - (BoxInner + 2)) / 2)); }
+                get { return string.Empty; }
             }
 
             private static readonly string[] registrationArt =
@@ -5262,14 +5262,12 @@ namespace Cornerstone
                 lguTest.GetUserID(),
                 "driver"
             );
-            harvesterTest.HarvesterMenu();
+            /*harvesterTest.HarvesterMenu();
             lguTest.LGUMenu();
             driverTest.DriverMenu();
             lguTest.LGUMenu();
-            harvesterTest.HarvesterMenu();
+            harvesterTest.HarvesterMenu();*/
 
-
-            /* commented for testing
             while (true)
             {
                 Console.Clear();
@@ -5278,37 +5276,37 @@ namespace Cornerstone
                 string pad = new string(' ', Math.Max(0, (Console.WindowWidth - 71) / 2));
 
                 Console.ForegroundColor = ConsoleColor.Yellow;
-                Console.WriteLine(pad + "╔═════════════════════════════════════════════════════════════════════╗");
-                Console.WriteLine(pad + "║                           CORNERSTONE                               ║");
-                Console.WriteLine(pad + "╠═════════════════════════════════════════════════════════════════════╣");
-                Console.WriteLine(pad + "║                                                                     ║");
-                Console.WriteLine(pad + @"║              _________                  _________                   ║");
-                Console.WriteLine(pad + @"║             /         \                /         \                  ║");
-                Console.WriteLine(pad + @"║            /  _____    \______________/   _____   \                 ║");
-                Console.WriteLine(pad + @"║           |  |     |   |    FRESH   |  |     |  |                   ║");
-                Console.WriteLine(pad + @"║           |  |_____|   |   PRODUCE      |  |_____|  |               ║");
-                Console.WriteLine(pad + @"║           |____________|________________|__________|                ║");
-                Console.WriteLine(pad + @"║                 ||                              ||                  ║");
-                Console.WriteLine(pad + @"║                /  \                            /  \                 ║");
-                Console.WriteLine(pad + @"║               (____)                          (____)                ║");
-                Console.WriteLine(pad + "║                                                                     ║");
-                Console.WriteLine(pad + "╠═════════════════════════════════════════════════════════════════════╣");
+                Console.WriteLine("╔═════════════════════════════════════════════════════════════════════╗");
+                Console.WriteLine("║                           CORNERSTONE                               ║");
+                Console.WriteLine("╠═════════════════════════════════════════════════════════════════════╣");
+                Console.WriteLine("║                                                                     ║");
+                Console.WriteLine(@"║              _________                  _________                   ║");
+                Console.WriteLine(@"║             /         \                /         \                  ║");
+                Console.WriteLine(@"║            /  _____    \______________/   _____   \                 ║");
+                Console.WriteLine(@"║           |  |     |   |    FRESH   |  |     |  |                   ║");
+                Console.WriteLine(@"║           |  |_____|   |   PRODUCE      |  |_____|  |               ║");
+                Console.WriteLine(@"║           |____________|________________|__________|                ║");
+                Console.WriteLine(@"║                 ||                              ||                  ║");
+                Console.WriteLine(@"║                /  \                            /  \                 ║");
+                Console.WriteLine(@"║               (____)                          (____)                ║");
+                Console.WriteLine("║                                                                     ║");
+                Console.WriteLine("╠═════════════════════════════════════════════════════════════════════╣");
                 Console.ResetColor();
 
                 Console.ForegroundColor = ConsoleColor.Cyan;
-                Console.WriteLine(pad + "║                         WELCOME TO THE SYSTEM                       ║");
-                Console.WriteLine(pad + "║                                                                     ║");
-                Console.WriteLine(pad + "║  [1]  Log In                                                        ║");
-                Console.WriteLine(pad + "║  [2]  Register                                                      ║");
-                Console.WriteLine(pad + "║  [0]  Exit Program                                                  ║");
+                Console.WriteLine("║                         WELCOME TO THE SYSTEM                       ║");
+                Console.WriteLine("║                                                                     ║");
+                Console.WriteLine("║  [1]  Log In                                                        ║");
+                Console.WriteLine("║  [2]  Register                                                      ║");
+                Console.WriteLine("║  [0]  Exit Program                                                  ║");
                 Console.ResetColor();
 
                 Console.ForegroundColor = ConsoleColor.Yellow;
-                Console.WriteLine(pad + "╚═════════════════════════════════════════════════════════════════════╝");
+                Console.WriteLine("╚═════════════════════════════════════════════════════════════════════╝");
                 Console.ResetColor();
 
                 Console.ForegroundColor = ConsoleColor.Yellow;
-                Console.Write(pad + "  > Choose an option: ");
+                Console.Write("  > Choose an option: ");
                 Console.ResetColor();
                 string choice = Console.ReadLine() ?? "";
 
@@ -5376,7 +5374,7 @@ namespace Cornerstone
                         }
 
                         loggedInUser.Logout();
-                        Pause(71, Math.Max(0, (Console.WindowWidth - 71) / 2));
+                        Pause(71, 0);
                         break;
 
                     case "2":
@@ -5403,7 +5401,7 @@ namespace Cornerstone
                         Pause(71, pad.Length);
                         break;
                 }
-            }*/
+            }
         }
     }
 }
