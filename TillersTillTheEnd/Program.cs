@@ -2429,6 +2429,17 @@ namespace Cornerstone
         //LGU manipulates Vehicles
         public class LGU : User
         {
+            private string psgc_code;
+            private string lguLocation;
+            public List<Vehicle> vehicleList { get; private set; } = new List<Vehicle>();
+            private static int nextVehicleID = 1;
+
+            public LGU(int userID, string name, string contactNumber, string email, string password, string psgc_code, string lguLocation, string role) : base(userID, name, contactNumber, email, password, role)
+            {
+                this.psgc_code = psgc_code;
+                this.lguLocation = lguLocation;
+            }
+
             private void ShowLguError(string message)
             {
                 Console.ForegroundColor = ConsoleColor.Red;
@@ -2551,18 +2562,6 @@ namespace Cornerstone
                     Console.WriteLine("|----------------------------------------------------------|");
                     Console.ResetColor();
                 }
-            }
-
-
-            private string psgc_code;
-            private string lguLocation;
-            public List<Vehicle> vehicleList { get; private set; } = new List<Vehicle>();
-            private static int nextVehicleID = 1;
-
-            public LGU(int userID, string name, string contactNumber, string email, string password, string psgc_code, string lguLocation, string role) : base(userID, name, contactNumber, email, password, role)
-            {
-                this.psgc_code = psgc_code;
-                this.lguLocation = lguLocation;
             }
 
             public int GetUserID()
@@ -3616,6 +3615,22 @@ namespace Cornerstone
         //in one trip there can be multiple orders. Trip has a list of orders. Add and remove orders to the trip
         public class Driver : User
         {
+            private Trip currentTrip = null;
+            private string driverLicense;
+            private Vehicle assignedVehicle;
+            int lguID;
+            private List<Trip> tripList = new List<Trip>();
+            private static int nextTrip = 1;
+
+            public Driver(int userID, string name, string contactNumber, string email,
+                string password, string driverLicense, int lguID, string role) : base(userID, name, contactNumber, email, password, role)
+            {
+                this.driverLicense = driverLicense;
+                this.lguID = lguID;
+                DriverManager.AddDriver(this);
+            }
+
+
             //[UI] helper methods below use the same layout and colors as the Harvester and LGU screens
             private void ShowDriverError(string message)
             {
@@ -3754,21 +3769,6 @@ namespace Cornerstone
                 Console.ResetColor();
             }
 
-
-            private Trip currentTrip = null;
-            private string driverLicense;
-            private Vehicle assignedVehicle;
-            int lguID;
-            private List<Trip> tripList = new List<Trip>();
-            private static int nextTrip = 1;
-
-            public Driver(int userID, string name, string contactNumber, string email,
-                string password, string driverLicense, int lguID, string role) : base(userID, name, contactNumber, email, password, role)
-            {
-                this.driverLicense = driverLicense;
-                this.lguID = lguID;
-                DriverManager.AddDriver(this);
-            }
             public Vehicle GetAssignedVehicle()
             {
                 return assignedVehicle;
@@ -4948,7 +4948,6 @@ namespace Cornerstone
             private DateTime transactionDate;
 
             private const decimal BaseFee = 100m;
-            private const decimal ReferenceWeight = 100m;
 
             public Transaction(int transactionID, int orderID, decimal productAmount, decimal orderWeight)
             {
