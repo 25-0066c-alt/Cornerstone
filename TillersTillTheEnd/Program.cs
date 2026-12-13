@@ -3354,21 +3354,51 @@ namespace Cornerstone
                         return;
                 }
 
+                Console.WriteLine();
+
+                ShowLguCard(
+                    $"PAYMENT CONFIRMATION\n" +
+                    $"Order ID: {selectedTransaction.GetOrderID()}\n" +
+                    $"Total Amount: {FormatPeso(selectedTransaction.GetTotalAmount())}\n" +
+                    $"Payment Method: {paymentMethod}"
+                );
+
+                ShowLguOptions("CONFIRM PAYMENT",
+                    "[1]  Confirm Payment",
+                    "[0]  Cancel");
+
+                WriteChoicePrompt("Confirm payment? ");
+
+                string confirmChoice = Console.ReadLine() ?? "";
+
+                if (confirmChoice == "0")
+                {
+                    ShowLguInfo("Payment cancelled. Transaction remains unpaid.");
+                    return;
+                }
+
+                if (confirmChoice != "1")
+                {
+                    ShowLguError("Invalid option. Payment was not recorded.");
+                    return;
+                }
+
                 if (!selectedTransaction.SetPaymentMethod(paymentMethod))
                 {
                     ShowLguError("Unable to set payment method.");
                     return;
                 }
 
-                //[ISSUE 16] the method was only being saved, the status was never changed. Recording the payment now marks the same Transaction object as Paid
-                //(no new Transaction is created, so there are no duplicates, and the status shows when the record is displayed again)
                 if (!selectedTransaction.MarkAsPaid())
                 {
                     ShowLguError("The payment method was set, but the transaction could not be marked as Paid.");
                     return;
                 }
 
-                ShowLguSuccess("Payment recorded using " + paymentMethod + ". Payment status: " + selectedTransaction.GetPaymentStatus() + ".");
+                ShowLguSuccess(
+                    "Payment confirmed using " + paymentMethod +
+                    ". Payment status: " + selectedTransaction.GetPaymentStatus() + "."
+                );
             }
 
         }
