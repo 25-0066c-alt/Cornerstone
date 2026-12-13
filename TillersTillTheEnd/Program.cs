@@ -4,6 +4,7 @@ using System.Data;
 using System.IO;
 using System.Linq;
 using System.Text;
+using System.Threading;
 using System.Threading.Tasks;
 
 namespace Cornerstone
@@ -130,7 +131,7 @@ namespace Cornerstone
                 List<string> rows = packSummary ? PackSummary(line, textWidth) : WrapText(line, textWidth);
                 foreach (string row in rows)
                 {
-                    Console.WriteLine(indent + "| " + row.PadRight(textWidth) + " |");
+                    Console.WriteLine(indent + "║ " + row.PadRight(textWidth) + " ║");
                 }
             }
             Console.ResetColor();
@@ -516,7 +517,7 @@ namespace Cornerstone
                     string[] logoutArt =
                     {
                         ".--------------------.",
-                        "|   SESSION CLOSED   |",
+                        "|   SESSION CLOSING  |",
                         "|   ______________   |",
                         "|  |__ GOODBYE! __|  |",
                         "'--------------------'"
@@ -530,6 +531,8 @@ namespace Cornerstone
                     loggedInUserRole = "";
 
                     ShowAuthHeader("[ LOGOUT ]", logoutArt, "ENDING YOUR SESSION", "");
+
+                    Thread.Sleep(300);
 
                     AuthBox(ConsoleColor.Green, "[ LOGOUT SUCCESSFUL ]",
                         $"Goodbye, {goodbyeName}!",
@@ -1145,21 +1148,21 @@ namespace Cornerstone
             private void ShowHarvesterSection(string title)
             {
                 Console.ForegroundColor = ConsoleColor.Yellow;
-                Console.WriteLine("+==========================================================+");
-                Console.WriteLine("|                        CORNERSTONE                       |");
-                Console.WriteLine("+----------------------------------------------------------+");
-                Console.WriteLine("| " + title.PadRight(57) + "|");
+                Console.WriteLine("╔══════════════════════════════════════════════════════════╗");
+                Console.WriteLine("║                        CORNERSTONE                       ║");
+                Console.WriteLine("╠══════════════════════════════════════════════════════════╣");
+                Console.WriteLine("║ " + title.PadRight(57) + "║");
                 Console.ResetColor();
 
                 Console.ForegroundColor = ConsoleColor.Green;
-                Console.WriteLine("|          .-^-._       .-^-._       .-^-._                |");
-                Console.WriteLine("|         /     \\     /     \\     /     \\                  |");
-                Console.WriteLine("|         \\_____/     \\_____/     \\_____/                  |");
-                Console.WriteLine("|            ||           ||           ||                  |");
+                Console.WriteLine("║          .-^-._      .-^-._      .-^-._                  ║");
+                Console.WriteLine("║         /     \\     /     \\     /     \\                  ║");
+                Console.WriteLine("║         \\_____/     \\_____/     \\_____/                  ║");
+                Console.WriteLine("║            ||           ||           ||                  ║");
                 Console.ResetColor();
 
                 Console.ForegroundColor = ConsoleColor.Yellow;
-                Console.WriteLine("+==========================================================+");
+                Console.WriteLine("╚══════════════════════════════════════════════════════════╝");
                 Console.ResetColor();
             }
 
@@ -1167,16 +1170,16 @@ namespace Cornerstone
             private void ShowHarvesterOrderCard(Order order)
             {
                 Console.ForegroundColor = ConsoleColor.Cyan;
-                Console.WriteLine("  +--------------------------------------------------------+");
+                Console.WriteLine("  ╔════════════════════════════════════════════════════════╗");
                 string[] lines = order.GetSummary().Split(new[] { "\r\n", "\n" }, StringSplitOptions.None);
                 foreach (string line in lines)
                 {
                     foreach (string row in WrapText(line, 54))
                     {
-                        Console.WriteLine("  | " + row.PadRight(54) + " |");
+                        Console.WriteLine("  ║ " + row.PadRight(54) + " ║");
                     }
                 }
-                Console.WriteLine("  +--------------------------------------------------------+");
+                Console.WriteLine("  ╚════════════════════════════════════════════════════════╝");
                 Console.ResetColor();
             }
 
@@ -1186,13 +1189,13 @@ namespace Cornerstone
                 foreach (Produce produce in produceList)
                 {
                     Console.ForegroundColor = ConsoleColor.Cyan;
-                    Console.WriteLine("|----------------------------------------------------------|");
+                    Console.WriteLine("╔══════════════════════════════════════════════════════════╗");
                     Console.ResetColor();
                     WriteFrameRows(produce.GetSummary(), ConsoleColor.Gray, "", FrameTextWidth, true);
                 }
 
                 Console.ForegroundColor = ConsoleColor.Cyan;
-                Console.WriteLine("|----------------------------------------------------------|");
+                Console.WriteLine("╚══════════════════════════════════════════════════════════╝");
                 Console.ResetColor();
             }
 
@@ -1235,7 +1238,7 @@ namespace Cornerstone
                     Console.WriteLine("║  [3]  View Ongoing Orders                                           ║");
                     Console.WriteLine("║  [4]  Cancel Order                                                  ║");
                     Console.WriteLine("║  [5]  View Completed Orders                                         ║");
-                    Console.WriteLine("║  [0]  Exit                                                          ║");
+                    Console.WriteLine("║  [0]  Logout                                                        ║");
                     Console.ResetColor();
                     Console.ForegroundColor = ConsoleColor.Yellow;
                     Console.WriteLine("╚═════════════════════════════════════════════════════════════════════╝");
@@ -1289,8 +1292,9 @@ namespace Cornerstone
                 Console.Clear();
                 ShowHarvesterSection("CREATE ORDER");
                 Console.ForegroundColor = ConsoleColor.Yellow;
-                Console.WriteLine("|                     PLACE A NEW ORDER                    |");
-                Console.WriteLine("+==========================================================+");
+                Console.WriteLine();
+                Console.WriteLine("                     PLACE A NEW ORDER                    ");
+                Console.WriteLine("                    ══════════════════                    ");
                 Console.ResetColor();
 
                 if (produceList.Count == 0)
@@ -1302,8 +1306,8 @@ namespace Cornerstone
                 Console.ForegroundColor = ConsoleColor.Green;
                 Console.WriteLine("\n  AVAILABLE PRODUCE");
                 Console.ResetColor();
-                Console.ForegroundColor = ConsoleColor.Yellow;
-                Console.WriteLine("  +--------------------------------------------------------+");
+                Console.ForegroundColor = ConsoleColor.Cyan;
+                Console.WriteLine("  ╔════════════════════════════════════════════════════════╗");
                 Console.ResetColor();
 
                 bool found = false;
@@ -1313,8 +1317,8 @@ namespace Cornerstone
                     {
                         if (found)
                         {
-                            Console.ForegroundColor = ConsoleColor.Yellow;
-                            Console.WriteLine("  |--------------------------------------------------------|");
+                            Console.ForegroundColor = ConsoleColor.Cyan;
+                            Console.WriteLine("  ╔════════════════════════════════════════════════════════╗");
                             Console.ResetColor();
                         }
                         WriteFrameRows(produce.GetSummary(), ConsoleColor.Cyan, "  ", 54, true);
@@ -1322,8 +1326,8 @@ namespace Cornerstone
                     }
                 }
 
-                Console.ForegroundColor = ConsoleColor.Yellow;
-                Console.WriteLine("  +--------------------------------------------------------+");
+                Console.ForegroundColor = ConsoleColor.Cyan;
+                Console.WriteLine("  ╚════════════════════════════════════════════════════════╝");
                 Console.ResetColor();
 
                 if (!found)
@@ -1406,8 +1410,8 @@ namespace Cornerstone
                 Console.Clear();
                 ShowHarvesterSection("ONGOING ORDERS");
                 Console.ForegroundColor = ConsoleColor.Yellow;
-                Console.WriteLine("|                    YOUR ACTIVE ORDERS                    |");
-                Console.WriteLine("+==========================================================+");
+                Console.WriteLine("                    YOUR ACTIVE ORDERS                    ");
+                Console.WriteLine("                 ════════════════════════                 ");
                 Console.ResetColor();
 
                 bool found = false;
@@ -1425,9 +1429,9 @@ namespace Cornerstone
                 if (!found)
                 {
                     Console.ForegroundColor = ConsoleColor.DarkGray;
-                    Console.WriteLine("\n  +--------------------------------------------------------+");
-                    Console.WriteLine("  |              No ongoing orders to display.             |");
-                    Console.WriteLine("  +--------------------------------------------------------+");
+                    Console.WriteLine("\n  ╔════════════════════════════════════════════════════════╗");
+                    Console.WriteLine("  ║              No ongoing orders to display.             ║");
+                    Console.WriteLine("  ╚════════════════════════════════════════════════════════╝");
                     Console.ResetColor();
                 }
             }
@@ -1436,8 +1440,8 @@ namespace Cornerstone
                 Console.Clear();
                 ShowHarvesterSection("CANCEL ORDER");
                 Console.ForegroundColor = ConsoleColor.Yellow;
-                Console.WriteLine("|                 SELECT AN ORDER TO CANCEL                |");
-                Console.WriteLine("+==========================================================+");
+                Console.WriteLine("                 SELECT AN ORDER TO CANCEL                ");
+                Console.WriteLine("                 ════════════════════════                 ");
                 Console.ResetColor();
 
                 bool found = false;
@@ -1453,6 +1457,11 @@ namespace Cornerstone
                 if (!found)
                 {
                     ShowHarvesterInfo("There are no available orders to cancel.");
+                    Console.ForegroundColor = ConsoleColor.DarkGray;
+                    Console.WriteLine("\n  ╔════════════════════════════════════════════════════════╗");
+                    Console.WriteLine("  ║        There are no available orders to cancel.        ║");
+                    Console.WriteLine("  ╚════════════════════════════════════════════════════════╝");
+                    Console.ResetColor();
                     return;
                 }
 
@@ -1519,8 +1528,8 @@ namespace Cornerstone
                 Console.Clear();
                 ShowHarvesterSection("COMPLETED ORDERS");
                 Console.ForegroundColor = ConsoleColor.Yellow;
-                Console.WriteLine("|                  YOUR COMPLETED ORDERS                   |");
-                Console.WriteLine("+==========================================================+");
+                Console.WriteLine("                  YOUR COMPLETED ORDERS                   ");
+                Console.WriteLine("                 ════════════════════════                 ");
                 Console.ResetColor();
 
                 bool found = false;
@@ -1536,9 +1545,9 @@ namespace Cornerstone
                 if (!found)
                 {
                     Console.ForegroundColor = ConsoleColor.DarkGray;
-                    Console.WriteLine("\n  +--------------------------------------------------------+");
-                    Console.WriteLine("  |             No completed orders to display.            |");
-                    Console.WriteLine("  +--------------------------------------------------------+");
+                    Console.WriteLine("\n  ╔════════════════════════════════════════════════════════╗");
+                    Console.WriteLine("  ║             No completed orders to display.            ║");
+                    Console.WriteLine("  ╚════════════════════════════════════════════════════════╝");
                     Console.ResetColor();
                 }
             }
@@ -1551,34 +1560,22 @@ namespace Cornerstone
 
                     // Header
                     Console.ForegroundColor = ConsoleColor.Yellow;
-                    Console.WriteLine("+==========================================================+");
-                    Console.WriteLine("|                     HARVESTER PRODUCE                    |");
-                    Console.WriteLine("+==========================================================+");
-                    Console.ResetColor();
-
-                    // Simple ASCII produce illustration
-                    Console.ForegroundColor = ConsoleColor.Green;
-                    Console.WriteLine("|                                                          |");
-                    Console.WriteLine("|       .--.       __       .-..-.       __                |");
-                    Console.WriteLine("|      /    \\     /  \\     | || |      /  \\                |");
-                    Console.WriteLine("|      \\____/     \\__/     '-' '-'     \\__/                |");
-                    Console.WriteLine("|        ||         ||        ||          ||               |");
-                    Console.WriteLine("|     FRESH HARVEST - PRODUCE INVENTORY                    |");
-                    Console.WriteLine("|                                                          |");
-                    Console.ResetColor();
-
+                    Console.WriteLine("╔══════════════════════════════════════════════════════════╗");
+                    Console.WriteLine("║                     HARVESTER PRODUCE                    ║");
+                    Console.WriteLine("╚══════════════════════════════════════════════════════════╝");
+                    
                     Console.ForegroundColor = ConsoleColor.Yellow;
-                    Console.WriteLine("+----------------------------------------------------------+");
-                    Console.WriteLine("|                     YOUR PRODUCE LIST                    |");
-                    Console.WriteLine("+----------------------------------------------------------+");
+                    Console.WriteLine("                                         ");
+                    Console.WriteLine("                      YOUR PRODUCE LIST  ");
+                    Console.WriteLine("                     ═══════════════════ ");
                     Console.ResetColor();
-
+                  
                     if (produceList.Count == 0)
                     {
                         Console.ForegroundColor = ConsoleColor.DarkGray;
-                        Console.WriteLine("|                                                          |");
-                        Console.WriteLine("|             You currently have no produce listed.        |");
-                        Console.WriteLine("|                                                          |");
+                        Console.WriteLine("                                                           ");
+                        Console.WriteLine("              You currently have no produce listed.        ");
+                        Console.WriteLine("                                                           ");
                         Console.ResetColor();
                     }
                     else
@@ -1586,23 +1583,33 @@ namespace Cornerstone
                         ShowProduceFrameList();
                     }
 
+                    Console.ForegroundColor = ConsoleColor.Green;
+                    Console.WriteLine("                                                           ");
+                    Console.WriteLine("        .--.       __       .-..-.       __                ");
+                    Console.WriteLine("       /    \\     /  \\     | || |      /  \\                ");
+                    Console.WriteLine("       \\____/     \\__/     '-' '-'     \\__/                ");
+                    Console.WriteLine("         ||         ||        ||          ||               ");
+                    Console.WriteLine("      FRESH HARVEST - PRODUCE INVENTORY                    ");
+                    Console.WriteLine("  ══════════════════════════════════════════════════════      ");
+                    Console.ResetColor();
+
                     // Menu options
                     Console.ForegroundColor = ConsoleColor.Yellow;
-                    Console.WriteLine("+==========================================================+");
-                    Console.WriteLine("|                      PRODUCE OPTIONS                     |");
-                    Console.WriteLine("+==========================================================+");
+                    Console.WriteLine("╔══════════════════════════════════════════════════════════╗");
+                    Console.WriteLine("                        PRODUCE OPTIONS                     ");
+                    Console.WriteLine("╚══════════════════════════════════════════════════════════╝");
                     Console.ResetColor();
 
                     Console.ForegroundColor = ConsoleColor.Cyan;
-                    Console.WriteLine("|  [1]  Add Produce                                        |");
-                    Console.WriteLine("|  [2]  Remove Produce                                     |");
-                    Console.WriteLine("|  [3]  Update Produce                                     |");
-                    Console.WriteLine("|  [4]  Create Order                                       |");
-                    Console.WriteLine("|  [0]  Go Back                                            |");
+                    Console.WriteLine("║  [1]  Add Produce                                        ║");
+                    Console.WriteLine("║  [2]  Remove Produce                                     ║");
+                    Console.WriteLine("║  [3]  Update Produce                                     ║");
+                    Console.WriteLine("║  [4]  Create Order                                       ║");
+                    Console.WriteLine("║  [0]  Go Back                                            ║");
                     Console.ResetColor();
 
                     Console.ForegroundColor = ConsoleColor.Yellow;
-                    Console.WriteLine("+==========================================================+");
+                    Console.WriteLine("╚══════════════════════════════════════════════════════════╝");
                     Console.ResetColor();
 
                     WriteChoicePrompt("Choose an option: ");
@@ -1777,9 +1784,9 @@ namespace Cornerstone
                     }
 
                     Console.ForegroundColor = ConsoleColor.Yellow;
-                    Console.WriteLine("+----------------------------------------------------------+");
-                    Console.WriteLine("|                    YOUR PRODUCE LIST                     |");
-                    Console.WriteLine("+----------------------------------------------------------+");
+                    Console.WriteLine("                                         ");
+                    Console.WriteLine("                      YOUR PRODUCE LIST  ");
+                    Console.WriteLine("                     ═══════════════════ ");
                     Console.ResetColor();
 
                     ShowProduceFrameList();
@@ -1856,9 +1863,9 @@ namespace Cornerstone
                     Console.Clear();
                     ShowHarvesterSection("UPDATE PRODUCE");
                     Console.ForegroundColor = ConsoleColor.Yellow;
-                    Console.WriteLine("+----------------------------------------------------------+");
-                    Console.WriteLine("|                    YOUR PRODUCE LIST                     |");
-                    Console.WriteLine("+----------------------------------------------------------+");
+                    Console.WriteLine("                                         ");
+                    Console.WriteLine("                      YOUR PRODUCE LIST  ");
+                    Console.WriteLine("                     ═══════════════════ ");
                     Console.ResetColor();
 
                     ShowProduceFrameList();
@@ -2168,20 +2175,13 @@ namespace Cornerstone
                 {
                     Console.Clear();
                     Console.ForegroundColor = ConsoleColor.Yellow;
-                    Console.WriteLine("+----------------------------------------------------------+");
-                    Console.WriteLine("|                     EDIT PRODUCE DETAILS                 |");
-                    Console.WriteLine("+==========================================================+");
-                    Console.ResetColor();
-
-                    Console.ForegroundColor = ConsoleColor.Green;
-                    Console.WriteLine("|                  .-^-._       .-^-._                     |");
-                    Console.WriteLine("|                 /     \\     /     \\                      |");
-                    Console.WriteLine("|                 \\_____/     \\_____/                      |");
-                    Console.WriteLine("|                    ||           ||                       |");
+                    Console.WriteLine("╔══════════════════════════════════════════════════════════╗");
+                    Console.WriteLine("                      EDIT PRODUCE DETAILS                  ");
+                    Console.WriteLine("╚══════════════════════════════════════════════════════════╝");
                     Console.ResetColor();
 
                     Console.ForegroundColor = ConsoleColor.Cyan;
-                    Console.WriteLine("+----------------------------------------------------------+");
+                    Console.WriteLine("╔══════════════════════════════════════════════════════════╗");
                     Console.ResetColor();
                     //[ISSUE 3] every detail row is padded to the frame width and long names wrap instead of breaking the border
                     WriteFrameRows("PRODUCE ID: " + produceID, ConsoleColor.Cyan);
@@ -2191,23 +2191,31 @@ namespace Cornerstone
                     WriteFrameRows("HARVEST DATE: " + harvestDate.ToString("dd/MM/yyyy"), ConsoleColor.Cyan);
                     WriteFrameRows("STATUS: " + availabilityStatus, ConsoleColor.Cyan);
                     Console.ForegroundColor = ConsoleColor.Cyan;
-                    Console.WriteLine("+----------------------------------------------------------+");
+                    Console.WriteLine("╚══════════════════════════════════════════════════════════╝");
+                    Console.ResetColor();
+
+                    Console.ForegroundColor = ConsoleColor.Green;
+                    Console.WriteLine("                  .-^-._       .-^-._                     ");
+                    Console.WriteLine("                 /     \\     /     \\                      ");
+                    Console.WriteLine("                 \\_____/     \\_____/                      ");
+                    Console.WriteLine("                    ||           ||                       ");
                     Console.ResetColor();
 
                     Console.ForegroundColor = ConsoleColor.Yellow;
-                    Console.WriteLine("|                    SELECT FIELD TO EDIT                  |");
-                    Console.WriteLine("+==========================================================+");
+                    Console.WriteLine("╔══════════════════════════════════════════════════════════╗");
+                    Console.WriteLine("║                   SELECT FIELD TO EDIT                   ║");
+                    Console.WriteLine("║                ═══════════════════════════               ║");
                     Console.ResetColor();
                     Console.ForegroundColor = ConsoleColor.Cyan;
-                    Console.WriteLine("|  [1]  Produce Name                                       |");
-                    Console.WriteLine("|  [2]  Price per KG                                       |");
-                    Console.WriteLine("|  [3]  Quantity (in KG)                                   |");
-                    Console.WriteLine("|  [4]  Harvest Date                                       |");
-                    Console.WriteLine("|  [5]  Availability Status                                |");
-                    Console.WriteLine("|  [0]  Back to Produce Menu                               |");
+                    Console.WriteLine("║  [1]  Produce Name                                       ║");
+                    Console.WriteLine("║  [2]  Price per KG                                       ║");
+                    Console.WriteLine("║  [3]  Quantity (in KG)                                   ║");
+                    Console.WriteLine("║  [4]  Harvest Date                                       ║");
+                    Console.WriteLine("║  [5]  Availability Status                                ║");
+                    Console.WriteLine("║  [0]  Back to Produce Menu                               ║");
                     Console.ResetColor();
                     Console.ForegroundColor = ConsoleColor.Yellow;
-                    Console.WriteLine("+==========================================================+");
+                    Console.WriteLine("╚══════════════════════════════════════════════════════════╝");
                     Console.ResetColor();
 
                     Console.ForegroundColor = ConsoleColor.Green;
@@ -2439,21 +2447,21 @@ namespace Cornerstone
             private void ShowLguSection(string title, string subtitle)
             {
                 Console.ForegroundColor = ConsoleColor.Yellow;
-                Console.WriteLine("+==========================================================+");
-                Console.WriteLine("|                       CORNERSTONE                        |");
-                Console.WriteLine("+----------------------------------------------------------+");
-                Console.WriteLine("| " + title.PadRight(57) + "|");
+                Console.WriteLine("╔══════════════════════════════════════════════════════════╗");
+                Console.WriteLine("║                        CORNERSTONE                       ║");
+                Console.WriteLine("╠══════════════════════════════════════════════════════════╣");
+                Console.WriteLine("║ " + title.PadRight(57) + "║");
                 Console.ResetColor();
 
                 Console.ForegroundColor = ConsoleColor.Cyan;
-                Console.WriteLine("|                 ________________________                 |");
-                Console.WriteLine("|                |   LOCAL GOVERNMENT     |                |");
-                Console.WriteLine("|                |________________________|                |");
-                Console.WriteLine("|                  |  |  |  |  |  |                        |");
+                Console.WriteLine("║                 ________________________                 ║");
+                Console.WriteLine("║                |   LOCAL GOVERNMENT     |                ║");
+                Console.WriteLine("║                |________________________|                ║");
+                Console.WriteLine("║                  |  |  |  |  |  |                        ║");
                 Console.ResetColor();
 
                 Console.ForegroundColor = ConsoleColor.Yellow;
-                Console.WriteLine("+==========================================================+");
+                Console.WriteLine("╠══════════════════════════════════════════════════════════╣");
                 int left = (58 - subtitle.Length) / 2;
                 Console.WriteLine("|" + new string(' ', left) + subtitle + new string(' ', 58 - left - subtitle.Length) + "|");
                 Console.WriteLine("+==========================================================+");
@@ -3668,24 +3676,15 @@ namespace Cornerstone
             private void ShowDriverSection(string title, string subtitle)
             {
                 Console.ForegroundColor = ConsoleColor.Yellow;
-                Console.WriteLine("+==========================================================+");
-                Console.WriteLine("|                        CORNERSTONE                       |");
-                Console.WriteLine("+----------------------------------------------------------+");
-                Console.WriteLine("| " + title.PadRight(57) + "|");
-                Console.ResetColor();
+                Console.WriteLine("╔══════════════════════════════════════════════════════════╗");
+                Console.WriteLine("║                        VEHICLE MENU                      ║");
+                Console.WriteLine("╚══════════════════════════════════════════════════════════╝");
 
                 Console.ForegroundColor = ConsoleColor.Green;
-                Console.WriteLine(@"|                   ____________________                   |");
-                Console.WriteLine(@"|              ____/|_||_||_||_||_||_||_\`.__              |");
-                Console.WriteLine(@"|             (   DELIVERY & TRANSPORT    _\               |");
-                Console.WriteLine(@"|             `--(O)------------------(O)--'               |");
-                Console.ResetColor();
-
-                Console.ForegroundColor = ConsoleColor.Yellow;
-                Console.WriteLine("+==========================================================+");
-                int left = (58 - subtitle.Length) / 2;
-                Console.WriteLine("|" + new string(' ', left) + subtitle + new string(' ', 58 - left - subtitle.Length) + "|");
-                Console.WriteLine("+==========================================================+");
+                Console.WriteLine(@"                   ____________________                   ");
+                Console.WriteLine(@"              ____/|_||_||_||_||_||_||_\`.__              ");
+                Console.WriteLine(@"             (   DELIVERY & TRANSPORT    _\               ");
+                Console.WriteLine(@"             `--(O)------------------(O)--'               ");
                 Console.ResetColor();
             }
 
@@ -3694,9 +3693,9 @@ namespace Cornerstone
             {
                 int left = (58 - title.Length) / 2;
                 Console.ForegroundColor = ConsoleColor.Yellow;
-                Console.WriteLine("+----------------------------------------------------------+");
-                Console.WriteLine("|" + new string(' ', left) + title + new string(' ', 58 - left - title.Length) + "|");
-                Console.WriteLine("+----------------------------------------------------------+");
+                Console.WriteLine("");
+                Console.WriteLine("" + new string(' ', left) + title + new string(' ', 58 - left - title.Length) + "");
+                Console.WriteLine("                     ═══════════════════ ");
                 Console.ResetColor();
             }
 
@@ -3705,9 +3704,9 @@ namespace Cornerstone
             {
                 int left = (58 - message.Length) / 2;
                 Console.ForegroundColor = ConsoleColor.DarkGray;
-                Console.WriteLine("|                                                          |");
-                Console.WriteLine("|" + new string(' ', left) + message + new string(' ', 58 - left - message.Length) + "|");
-                Console.WriteLine("|                                                          |");
+                Console.WriteLine("                                                          ");
+                Console.WriteLine("" + new string(' ', left) + message + new string(' ', 58 - left - message.Length) + "");
+                Console.WriteLine("                                                          ");
                 Console.ResetColor();
             }
 
@@ -3715,7 +3714,7 @@ namespace Cornerstone
             private void ShowDriverListRow(string summary)
             {
                 Console.ForegroundColor = ConsoleColor.Cyan;
-                Console.WriteLine("|----------------------------------------------------------|");
+                Console.WriteLine("╔══════════════════════════════════════════════════════════╗");
                 Console.ResetColor();
                 WriteFrameRows(summary, ConsoleColor.Gray, "", FrameTextWidth, true);
             }
@@ -3723,7 +3722,7 @@ namespace Cornerstone
             private void ShowDriverListEnd()
             {
                 Console.ForegroundColor = ConsoleColor.Cyan;
-                Console.WriteLine("|----------------------------------------------------------|");
+                Console.WriteLine("╚════════════════════════════════════════════════════════╝");
                 Console.ResetColor();
             }
 
@@ -3732,20 +3731,20 @@ namespace Cornerstone
             {
                 int left = (58 - title.Length) / 2;
                 Console.ForegroundColor = ConsoleColor.Yellow;
-                Console.WriteLine("+==========================================================+");
-                Console.WriteLine("|" + new string(' ', left) + title + new string(' ', 58 - left - title.Length) + "|");
-                Console.WriteLine("+==========================================================+");
+                Console.WriteLine("╔══════════════════════════════════════════════════════════╗");
+                Console.WriteLine("" + new string(' ', left) + title + new string(' ', 58 - left - title.Length) + "");
+                Console.WriteLine("╚══════════════════════════════════════════════════════════╝");
                 Console.ResetColor();
 
                 Console.ForegroundColor = ConsoleColor.Cyan;
                 foreach (string option in options)
                 {
-                    Console.WriteLine("|  " + option.PadRight(56) + "|");
+                    Console.WriteLine("║  " + option.PadRight(56) + "║");
                 }
                 Console.ResetColor();
 
                 Console.ForegroundColor = ConsoleColor.Yellow;
-                Console.WriteLine("+==========================================================+");
+                Console.WriteLine("╚══════════════════════════════════════════════════════════╝");
                 Console.ResetColor();
             }
 
@@ -3753,16 +3752,16 @@ namespace Cornerstone
             private void ShowDriverCard(string text)
             {
                 Console.ForegroundColor = ConsoleColor.Cyan;
-                Console.WriteLine("  +--------------------------------------------------------+");
+                Console.WriteLine("  ╔══════════════════════════════════════════════════════════╗");
                 string[] lines = text.Split(new[] { "\r\n", "\n" }, StringSplitOptions.None);
                 foreach (string line in lines)
                 {
                     foreach (string row in WrapText(line, 54))
                     {
-                        Console.WriteLine("  | " + row.PadRight(54) + " |");
+                        Console.WriteLine("  ║ " + row.PadRight(54) + " ║");
                     }
                 }
-                Console.WriteLine("  +--------------------------------------------------------+");
+                Console.WriteLine("  ╚══════════════════════════════════════════════════════════╝");
                 Console.ResetColor();
             }
 
@@ -3817,7 +3816,7 @@ namespace Cornerstone
                     Console.WriteLine("║  [2]  View Orders                                                   ║");
                     Console.WriteLine("║  [3]  View Trip Details                                             ║");
                     Console.WriteLine("║  [4]  View Completed Orders                                         ║");
-                    Console.WriteLine("║  [0]  Exit                                                          ║");
+                    Console.WriteLine("║  [0]  Logout                                                        ║");
                     Console.ResetColor();
                     Console.ForegroundColor = ConsoleColor.Yellow;
                     Console.WriteLine("╚═════════════════════════════════════════════════════════════════════╝");
