@@ -158,7 +158,7 @@ namespace Cornerstone
                 }
 
                 Console.ForegroundColor = ConsoleColor.Red;
-                User.ShowSystemError("Please enter Y or N.");
+                Console.WriteLine("  [!] Please enter Y or N.");
                 Console.ResetColor();
             }
         }
@@ -401,16 +401,6 @@ namespace Cornerstone
                 BoxEdge('╚', '╝', color);
             }
 
-            public static void ShowSystemError(string message)
-            {
-                List<string> errorLines = Program.WrapText(message, BoxInner);
-
-                AuthBox(
-                    ConsoleColor.Red,
-                    "[ ERROR ]",
-                    errorLines.ToArray()
-                );
-            }
             //---- inline field errors (Registration) ----
             //A field owns "promptLines" rows for its prompt(s) plus 1 row right under them for its error.
             //Errors replace each other on that one row, so the screen never grows or scrolls.
@@ -1140,7 +1130,9 @@ namespace Cornerstone
 
             private void ShowHarvesterError(string message)
             {
-                User.ShowSystemError(message);
+                Console.ForegroundColor = ConsoleColor.Red;
+                Console.WriteLine("  [!] " + message + "\n");
+                Console.ResetColor();
             }
 
             private void ShowHarvesterSuccess(string message)
@@ -1281,7 +1273,7 @@ namespace Cornerstone
 
                         default:
                             Console.ForegroundColor = ConsoleColor.Red;
-                            User.ShowSystemError("Invalid option. Please enter 1 to 5, or 0 to exit.");
+                            Console.WriteLine("  [!] Invalid option. Please enter 1 to 5, or 0 to exit.\n");
                             Console.ResetColor();
                             Pause(71);
                             continue;
@@ -1642,7 +1634,7 @@ namespace Cornerstone
 
                         default:
                             Console.ForegroundColor = ConsoleColor.Red;
-                            User.ShowSystemError("Invalid option. Please enter 1 to 4, or 0 to go back.");
+                            Console.WriteLine("  [!] Invalid option. Please enter 1 to 4, or 0 to go back.\n");
                             Console.ResetColor();
                             break;
                     }
@@ -2361,7 +2353,9 @@ namespace Cornerstone
 
             private void ShowEditError(string message)
             {
-                User.ShowSystemError(message);
+                Console.ForegroundColor = ConsoleColor.Red;
+                Console.WriteLine("\n  [!] " + message + "\n");
+                Console.ResetColor();
             }
 
             private bool ConfirmUpdate(string fieldName, string oldValue, string newValue)
@@ -2392,7 +2386,7 @@ namespace Cornerstone
                     else
                     {
                         Console.ForegroundColor = ConsoleColor.Red;
-                        User.ShowSystemError("Please enter Y or N.");
+                        Console.WriteLine("[!] Please enter Y or N.");
                         Console.ResetColor();
                     }
                 }
@@ -2415,7 +2409,9 @@ namespace Cornerstone
 
             private void ShowLguError(string message)
             {
-                User.ShowSystemError(message);
+                Console.ForegroundColor = ConsoleColor.Red;
+                Console.WriteLine("  [!] " + message + "\n");
+                Console.ResetColor();
             }
 
             private void ShowLguSuccess(string message)
@@ -2601,7 +2597,7 @@ namespace Cornerstone
 
                         default:
                             Console.ForegroundColor = ConsoleColor.Red;
-                            User.ShowSystemError("Invalid option. Please enter 1 to 4, or 0 to exit.");
+                            Console.WriteLine("  [!] Invalid option. Please enter 1 to 4, or 0 to exit.\n");
                             Console.ResetColor();
                             Pause(71);
                             continue;
@@ -2663,7 +2659,7 @@ namespace Cornerstone
 
                         default:
                             Console.ForegroundColor = ConsoleColor.Red;
-                            User.ShowSystemError("Invalid option. Please enter 1, or 0 to go back.");
+                            Console.WriteLine("  [!] Invalid option. Please enter 1, or 0 to go back.\n");
                             Console.ResetColor();
                             break;
                     }
@@ -2793,7 +2789,7 @@ namespace Cornerstone
 
                         default:
                             Console.ForegroundColor = ConsoleColor.Red;
-                            User.ShowSystemError("Invalid option. Please enter 1, or 0 to go back.");
+                            Console.WriteLine("  [!] Invalid option. Please enter 1, or 0 to go back.\n");
                             Console.ResetColor();
                             break;
                     }
@@ -2909,7 +2905,7 @@ namespace Cornerstone
 
                         default:
                             Console.ForegroundColor = ConsoleColor.Red;
-                            User.ShowSystemError("Invalid option. Please enter 1 to 3, or 0 to go back.");
+                            Console.WriteLine("  [!] Invalid option. Please enter 1 to 3, or 0 to go back.\n");
                             Console.ResetColor();
                             break;
                     }
@@ -3189,7 +3185,7 @@ namespace Cornerstone
 
                         default:
                             Console.ForegroundColor = ConsoleColor.Red;
-                            User.ShowSystemError("Invalid option. Please enter 1, or 0 to go back.");
+                            Console.WriteLine("  [!] Invalid option. Please enter 1, or 0 to go back.\n");
                             Console.ResetColor();
                             break;
                     }
@@ -3570,7 +3566,9 @@ namespace Cornerstone
 
             private void ShowVehicleEditError(string message)
             {
-                User.ShowSystemError(message);
+                Console.ForegroundColor = ConsoleColor.Red;
+                Console.WriteLine("\n  [!] " + message + "\n");
+                Console.ResetColor();
             }
 
             private bool ConfirmUpdate(string fieldName, string oldValue, string newValue)
@@ -3600,7 +3598,7 @@ namespace Cornerstone
                     else
                     {
                         Console.ForegroundColor = ConsoleColor.Red;
-                        User.ShowSystemError("Please enter Y or N.");
+                        Console.WriteLine("[!] Please enter Y or N.");
                         Console.ResetColor();
                     }
                 }
@@ -3633,7 +3631,9 @@ namespace Cornerstone
             //[UI] helper methods below use the same layout and colors as the Harvester and LGU screens
             private void ShowDriverError(string message)
             {
-                User.ShowSystemError(message);
+                Console.ForegroundColor = ConsoleColor.Red;
+                Console.WriteLine("  [!] " + message + "\n");
+                Console.ResetColor();
             }
 
             private void ShowDriverSuccess(string message)
@@ -3851,7 +3851,7 @@ namespace Cornerstone
 
                         default:
                             Console.ForegroundColor = ConsoleColor.Red;
-                            User.ShowSystemError("Invalid option. Please enter 1 to 4, or 0 to exit.");
+                            Console.WriteLine("  [!] Invalid option. Please enter 1 to 4, or 0 to exit.\n");
                             Console.ResetColor();
                             Pause(71);
                             continue;
@@ -3907,7 +3907,7 @@ namespace Cornerstone
 
                         default:
                             Console.ForegroundColor = ConsoleColor.Red;
-                            User.ShowSystemError("Invalid option. Please enter 1 or 2, or 0 to go back.");
+                            Console.WriteLine("  [!] Invalid option. Please enter 1 or 2, or 0 to go back.\n");
                             Console.ResetColor();
                             break;
                     }
@@ -4060,7 +4060,7 @@ namespace Cornerstone
 
                         default:
                             Console.ForegroundColor = ConsoleColor.Red;
-                            User.ShowSystemError("Invalid option. Please enter 1, or 0 to go back.");
+                            Console.WriteLine("  [!] Invalid option. Please enter 1, or 0 to go back.\n");
                             Console.ResetColor();
                             break;
                     }
@@ -4299,7 +4299,7 @@ namespace Cornerstone
 
                             default:
                                 Console.ForegroundColor = ConsoleColor.Red;
-                                User.ShowSystemError("Invalid option. Please enter 1 to 3, or 0 to go back.");
+                                Console.WriteLine("  [!] Invalid option. Please enter 1 to 3, or 0 to go back.\n");
                                 Console.ResetColor();
                                 break;
                         }
@@ -5398,7 +5398,7 @@ namespace Cornerstone
 
                     default:
                         Console.ForegroundColor = ConsoleColor.Red;
-                        User.ShowSystemError("Invalid option. Please enter 1, 2, or 0.");
+                        Console.WriteLine("\n" + pad + "  [!] Invalid option. Please enter 1, 2, or 0.");
                         Console.ResetColor();
                         Pause(71, pad.Length);
                         break;
