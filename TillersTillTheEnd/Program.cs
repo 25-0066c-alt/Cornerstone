@@ -862,27 +862,6 @@ namespace Cornerstone
                 return null;
             }
 
-            //LoadLGUs() creates brand new LGU objects, which would erase their vehicles, so the vehicles are copied over
-            private static void ReloadLGUsKeepVehicles()
-            {
-                List<LGU> oldLGUs = new List<LGU>(LGURepository.GetLGUs());
-
-                LGURepository.LoadLGUs();
-
-                foreach (LGU oldLGU in oldLGUs)
-                {
-                    foreach (LGU newLGU in LGURepository.GetLGUs())
-                    {
-                        if (newLGU.GetUserID() == oldLGU.GetUserID())
-                        {
-                            foreach (Vehicle vehicle in oldLGU.GetVehicleList())
-                            {
-                                newLGU.GetVehicleList().Add(vehicle);
-                            }
-                        }
-                    }
-                }
-            }
 
             private static bool EmailExists(string email)
             {
@@ -2147,18 +2126,6 @@ namespace Cornerstone
                      order.GetOrderStatus() == "Processing" ||
                      order.GetOrderStatus() == "Accepted" ||
                      order.GetOrderStatus() == "Ongoing"));
-            }
-
-            //kept from the earlier version. Edits that could affect active orders are now blocked by EditBlockedByActiveOrders instead of only being warned about
-            private void ShowActiveOrderNotice()
-            {
-                if (HasActiveOrders())
-                {
-                    Console.ForegroundColor = ConsoleColor.Yellow;
-                    Console.WriteLine("\n  [!] This produce has active orders. Those orders keep their original price and reserved quantity;");
-                    Console.WriteLine("      this change only affects new orders.");
-                    Console.ResetColor();
-                }
             }
 
             //[ISSUE 20 / G] how many active orders this produce has and how many kg they reserved (that stock was already taken out of the quantity)
@@ -4552,10 +4519,6 @@ namespace Cornerstone
             {
                 return new List<Order>(tripList);
             }
-            public int GetVehicleID()
-            {
-                return vehicleID;
-            }
             public string GetTripStatus()
             {
                 return tripStatus;
@@ -4715,17 +4678,6 @@ namespace Cornerstone
             }
 
             //LGU things
-            public bool AcceptByLGU()
-            {
-                if (orderStatus != "Available")
-                {
-                    return false;
-                }
-
-                orderStatus = "Processing";
-                OrderManager.Save();
-                return true;
-            }
             public int? GetLGUID()
             {
                 return lguID;
