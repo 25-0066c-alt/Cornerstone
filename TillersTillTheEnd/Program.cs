@@ -1125,6 +1125,30 @@ namespace Cornerstone
 
         public class Harvester : User
         {
+            private string produceLocation;
+            private List<Produce> produceList = new List<Produce>();
+            private static int nextProduceID = 1;
+            private static int nextOrderID = 1;
+
+            //[ISSUE F] called once after the saved orders were loaded: the next Order ID and Produce ID continue after everything that was ever used
+            public static void RestoreCounters()
+            {
+                List<Order> savedOrders = OrderManager.GetOrders();
+                int highestOrderID = savedOrders.Count == 0 ? 0 : savedOrders.Max(o => o.GetOrderID());
+                int highestProduceID = Math.Max(
+                    savedOrders.Count == 0 ? 0 : savedOrders.Max(o => o.GetProduceID()),
+                    Produce.GetHighestSavedID());
+
+                nextOrderID = Math.Max(nextOrderID, Math.Max(CounterStore.Read("order"), highestOrderID + 1));
+                nextProduceID = Math.Max(nextProduceID, Math.Max(CounterStore.Read("produce"), highestProduceID + 1));
+            }
+
+            public Harvester(int userID, string name, string contactNumber, string email, string password, string produceLocation, string role) : base(userID, name, contactNumber, email, password, role)
+            {
+                this.produceLocation = produceLocation;
+                this.produceList = Produce.LoadForHarvester(userID);
+            }
+
             private void ShowHarvesterError(string message)
             {
                 Console.ForegroundColor = ConsoleColor.Red;
@@ -1206,31 +1230,6 @@ namespace Cornerstone
                 Console.Write("  > ");
                 Console.ResetColor();
                 Console.Write(message);
-            }
-
-
-            private string produceLocation;
-            private List<Produce> produceList = new List<Produce>();
-            private static int nextProduceID = 1;
-            private static int nextOrderID = 1;
-
-            //[ISSUE F] called once after the saved orders were loaded: the next Order ID and Produce ID continue after everything that was ever used
-            public static void RestoreCounters()
-            {
-                List<Order> savedOrders = OrderManager.GetOrders();
-                int highestOrderID = savedOrders.Count == 0 ? 0 : savedOrders.Max(o => o.GetOrderID());
-                int highestProduceID = Math.Max(
-                    savedOrders.Count == 0 ? 0 : savedOrders.Max(o => o.GetProduceID()),
-                    Produce.GetHighestSavedID());
-
-                nextOrderID = Math.Max(nextOrderID, Math.Max(CounterStore.Read("order"), highestOrderID + 1));
-                nextProduceID = Math.Max(nextProduceID, Math.Max(CounterStore.Read("produce"), highestProduceID + 1));
-            }
-
-            public Harvester(int userID, string name, string contactNumber, string email, string password, string produceLocation, string role) : base(userID, name, contactNumber, email, password, role)
-            {
-                this.produceLocation = produceLocation;
-                this.produceList = Produce.LoadForHarvester(userID);
             }
 
             public void HarvesterMenu()
@@ -2564,12 +2563,6 @@ namespace Cornerstone
             {
                 this.psgc_code = psgc_code;
                 this.lguLocation = lguLocation;
-            }
-
-            //TESTER METHOD DELETE ONCE DONE TESTING
-            public void AddVehicleForTesting(Vehicle vehicle)
-            {
-                vehicleList.Add(vehicle);
             }
 
             public int GetUserID()
