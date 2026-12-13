@@ -5211,6 +5211,45 @@ namespace Cornerstone
             TransactionManager.Load();
             TransactionManager.CreateMissingTransactions();
 
+            IReadOnlyList<LGU> lguList = LGURepository.GetLGUs();
+
+            if (lguList.Count == 0)
+            {
+                Console.WriteLine("No LGUs found.");
+                Pause();
+                return;
+            }
+
+            LGU lguTest = lguList[0];
+
+            Harvester harvesterTest = new Harvester(
+                1,
+                "Test Harvester",
+                "09123456988",
+                "testharvester@email.com",
+                "password2",
+                "Big Farm",
+                "harvester"
+            );
+
+            Driver driverTest = new Driver(
+                2,
+                "Test Driver",
+                "09123456789",
+                "testdriver@email.com",
+                "password",
+                "DL123456",
+                lguTest.GetUserID(),
+                "driver"
+            );
+            harvesterTest.HarvesterMenu();
+            lguTest.LGUMenu();
+            driverTest.DriverMenu();
+            lguTest.LGUMenu();
+            harvesterTest.HarvesterMenu();
+
+
+            /* commented for testing
             while (true)
             {
                 Console.Clear();
@@ -5344,7 +5383,7 @@ namespace Cornerstone
                         Pause(71, pad.Length);
                         break;
                 }
-            }
+            }*/
         }
     }
 }
