@@ -3826,6 +3826,7 @@ namespace Cornerstone
                     Console.WriteLine("║  [1]  View Vehicle                                                  ║");
                     Console.WriteLine("║  [2]  View Orders                                                   ║");
                     Console.WriteLine("║  [3]  View Trip Details                                             ║");
+                    Console.WriteLine("║  [4]  View Completed Orders                                         ║");
                     Console.WriteLine("║  [0]  Exit                                                          ║");
                     Console.ResetColor();
                     Console.ForegroundColor = ConsoleColor.Yellow;
@@ -3850,13 +3851,17 @@ namespace Cornerstone
                             ViewTripDetails();
                             break;
 
+                        case "4":
+                            ViewCompletedOrders();
+                            break;
+
                         case "0":
                             Console.WriteLine("Exiting Driver Management...");
                             return;
 
                         default:
                             Console.ForegroundColor = ConsoleColor.Red;
-                            Console.WriteLine("  [!] Invalid option. Please enter 1 to 3, or 0 to exit.\n");
+                            Console.WriteLine("  [!] Invalid option. Please enter 1 to 4, or 0 to exit.\n");
                             Console.ResetColor();
                             Pause(71);
                             continue;
@@ -4439,6 +4444,31 @@ namespace Cornerstone
                 currentTrip = null;
             }
 
+            public void ViewCompletedOrders()
+            {
+                Console.Clear();
+
+                ShowDriverSection("COMPLETED ORDERS", "YOUR COMPLETED ORDERS");
+
+                ShowDriverBoxTitle("YOUR COMPLETED ORDERS");
+
+                bool found = false;
+
+                foreach (Order order in OrderManager.GetOrders())
+                {
+                    if (order.GetDriverID() == userID &&
+                        order.GetOrderStatus() == "Completed")
+                    {
+                        ShowDriverCard(order.GetSummary());
+                        found = true;
+                    }
+                }
+
+                if (!found)
+                {
+                    ShowDriverEmpty("No completed orders to display.");
+                }
+            }
         }
         public class DriverManager
         {
@@ -4814,12 +4844,20 @@ namespace Cornerstone
 
             public string GetSummary()
             {
+                Transaction transaction = TransactionManager.GetTransactions()
+                    .FirstOrDefault(t => t.GetOrderID() == orderID);
+
+                string paymentStatus = transaction == null
+                    ? "Not Generated"
+                    : transaction.GetPaymentStatus();
+
                 return $"Order ID: {orderID}\n" +
                        $"Harvester ID: {harvesterID}\n" +
                        $"Produce ID: {produceID}\n" +
                        $"Quantity Ordered: {quantityOrdered}\n" +
                        $"Total Price: {FormatPeso(totalPrice)}\n" +
                        $"Order Status: {orderStatus}\n" +
+                       $"Payment Status: {paymentStatus}\n" +
                        $"Order Date: {orderDate:d}\n" +
                        $"Origin: {originLocation}\n" +
                        $"Destination: {destinationLocation}";
