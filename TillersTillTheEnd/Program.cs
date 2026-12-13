@@ -2461,11 +2461,7 @@ namespace Cornerstone
                 Console.ResetColor();
 
                 Console.ForegroundColor = ConsoleColor.Yellow;
-                Console.WriteLine("╠══════════════════════════════════════════════════════════╣");
-                int left = (58 - subtitle.Length) / 2;
-                Console.WriteLine("|" + new string(' ', left) + subtitle + new string(' ', 58 - left - subtitle.Length) + "|");
-                Console.WriteLine("+==========================================================+");
-                Console.ResetColor();
+                Console.WriteLine("╚══════════════════════════════════════════════════════════╝");
             }
 
             //same layout as the Harvester option boxes: yellow title, cyan options
@@ -2473,20 +2469,20 @@ namespace Cornerstone
             {
                 int left = (58 - title.Length) / 2;
                 Console.ForegroundColor = ConsoleColor.Yellow;
-                Console.WriteLine("+==========================================================+");
-                Console.WriteLine("|" + new string(' ', left) + title + new string(' ', 58 - left - title.Length) + "|");
-                Console.WriteLine("+==========================================================+");
+                Console.WriteLine("╔══════════════════════════════════════════════════════════╗");
+                Console.WriteLine(" " + new string(' ', left) + title + new string(' ', 58 - left - title.Length) + " ");
+                Console.WriteLine("╚══════════════════════════════════════════════════════════╝");
                 Console.ResetColor();
 
                 Console.ForegroundColor = ConsoleColor.Cyan;
                 foreach (string option in options)
                 {
-                    Console.WriteLine("|  " + option.PadRight(56) + "|");
+                    Console.WriteLine("║  " + option.PadRight(56) + "║");
                 }
                 Console.ResetColor();
 
                 Console.ForegroundColor = ConsoleColor.Yellow;
-                Console.WriteLine("+==========================================================+");
+                Console.WriteLine("╚══════════════════════════════════════════════════════════╝");
                 Console.ResetColor();
             }
 
@@ -2494,33 +2490,33 @@ namespace Cornerstone
             private void ShowLguCard(string text)
             {
                 Console.ForegroundColor = ConsoleColor.Cyan;
-                Console.WriteLine("  +--------------------------------------------------------+");
+                Console.WriteLine("  ╔═════════════════════════════════════════════════════════╗");
                 string[] lines = text.Split(new[] { "\r\n", "\n" }, StringSplitOptions.None);
                 foreach (string line in lines)
                 {
                     foreach (string row in WrapText(line, 54))
                     {
-                        Console.WriteLine("  | " + row.PadRight(54) + " |");
+                        Console.WriteLine("  ║ " + row.PadRight(54) + " ║");
                     }
                 }
-                Console.WriteLine("  +--------------------------------------------------------+");
+                Console.WriteLine("  ╚═════════════════════════════════════════════════════════╝");
                 Console.ResetColor();
             }
 
             private void ShowLguVehicleList()
             {
                 Console.ForegroundColor = ConsoleColor.Yellow;
-                Console.WriteLine("+----------------------------------------------------------+");
-                Console.WriteLine("|                      YOUR VEHICLES                       |");
-                Console.WriteLine("+----------------------------------------------------------+");
+                Console.WriteLine("                                                            ");
+                Console.WriteLine("                       YOUR VEHICLES                        ");
+                Console.WriteLine("                        ════════════                        ");
                 Console.ResetColor();
 
                 if (vehicleList.Count == 0)
                 {
                     Console.ForegroundColor = ConsoleColor.DarkGray;
-                    Console.WriteLine("|                                                          |");
-                    Console.WriteLine("|          You currently have no vehicles registered.      |");
-                    Console.WriteLine("|                                                          |");
+                    Console.WriteLine("                                                           ");
+                    Console.WriteLine("           You currently have no vehicles registered.      ");
+                    Console.WriteLine("                                                           ");
                     Console.ResetColor();
                 }
                 else
@@ -2528,13 +2524,13 @@ namespace Cornerstone
                     foreach (Vehicle vehicle in vehicleList)
                     {
                         Console.ForegroundColor = ConsoleColor.Cyan;
-                        Console.WriteLine("|----------------------------------------------------------|");
+                        Console.WriteLine("╔══════════════════════════════════════════════════════════╗");
                         Console.ResetColor();
                         WriteFrameRows(vehicle.GetSummary(), ConsoleColor.Gray, "", FrameTextWidth, true);
                     }
 
                     Console.ForegroundColor = ConsoleColor.Cyan;
-                    Console.WriteLine("|----------------------------------------------------------|");
+                    Console.WriteLine("╚══════════════════════════════════════════════════════════╝");
                     Console.ResetColor();
                 }
             }
@@ -2571,7 +2567,7 @@ namespace Cornerstone
                     Console.WriteLine("║  [2]  View Accepted Orders                                          ║");
                     Console.WriteLine("║  [3]  View Vehicles                                                 ║");
                     Console.WriteLine("║  [4]  View Completed Orders                                         ║");
-                    Console.WriteLine("║  [0]  Exit                                                          ║");
+                    Console.WriteLine("║  [0]  Logout                                                        ║");
                     Console.ResetColor();
                     Console.ForegroundColor = ConsoleColor.Yellow;
                     Console.WriteLine("╚═════════════════════════════════════════════════════════════════════╝");
@@ -3489,16 +3485,15 @@ namespace Cornerstone
                 {
                     Console.Clear();
                     Console.ForegroundColor = ConsoleColor.Yellow;
-                    Console.WriteLine("+----------------------------------------------------------+");
-                    Console.WriteLine("|                    EDIT VEHICLE DETAILS                  |");
-                    Console.WriteLine("+==========================================================+");
+                    Console.WriteLine("╔══════════════════════════════════════════════════════════╗");
+                    Console.WriteLine("                     EDIT VEHICLE DETAILS                   ");
+                    Console.WriteLine("╚══════════════════════════════════════════════════════════╝");
                     Console.ResetColor();
                     Console.ForegroundColor = ConsoleColor.Cyan;
-                    Console.WriteLine("|                 ________________________                 |");
-                    Console.WriteLine("|                |      VEHICLE UNIT      |                |");
-                    Console.WriteLine("|                |________________________|                |");
-                    Console.WriteLine("|                    O              O                      |");
-                    Console.WriteLine("+----------------------------------------------------------+");
+                    Console.WriteLine("                 ________________________                 ");
+                    Console.WriteLine("                |      VEHICLE UNIT      |                ");
+                    Console.WriteLine("                |________________________|                ");
+                    Console.WriteLine("                    O              O                      ");
                     WriteFrameRows("VEHICLE ID: " + vehicleID, ConsoleColor.Cyan);
                     WriteFrameRows("PLATE: " + plateNumber, ConsoleColor.Cyan);
                     WriteFrameRows("MODEL: " + model, ConsoleColor.Cyan);
@@ -3506,21 +3501,21 @@ namespace Cornerstone
                     WriteFrameRows("CAPACITY: " + capacity + "kg", ConsoleColor.Cyan);
                     WriteFrameRows("STATUS: " + vehicleStatus, ConsoleColor.Cyan);
                     Console.ForegroundColor = ConsoleColor.Cyan;
-                    Console.WriteLine("+----------------------------------------------------------+");
+                    Console.WriteLine("╔══════════════════════════════════════════════════════════╗");
                     Console.ResetColor();
                     Console.ForegroundColor = ConsoleColor.Yellow;
-                    Console.WriteLine("|                    SELECT FIELD TO EDIT                  |");
-                    Console.WriteLine("+==========================================================+");
+                    Console.WriteLine("║                    SELECT FIELD TO EDIT                  ║");
+                    Console.WriteLine("║                     ══════════════════                   ║");
                     Console.ResetColor();
                     Console.ForegroundColor = ConsoleColor.Cyan;
-                    Console.WriteLine("|  [1]  Plate Number                                       |");
-                    Console.WriteLine("|  [2]  Vehicle Model                                      |");
-                    Console.WriteLine("|  [3]  Vehicle Type                                       |");
-                    Console.WriteLine("|  [4]  Capacity (in KG)                                   |");
-                    Console.WriteLine("|  [0]  Back to Vehicle Menu                               |");
+                    Console.WriteLine("║  [1]  Plate Number                                       ║");
+                    Console.WriteLine("║  [2]  Vehicle Model                                      ║");
+                    Console.WriteLine("║  [3]  Vehicle Type                                       ║");
+                    Console.WriteLine("║  [4]  Capacity (in KG)                                   ║");
+                    Console.WriteLine("║  [0]  Back to Vehicle Menu                               ║");
                     Console.ResetColor();
                     Console.ForegroundColor = ConsoleColor.Yellow;
-                    Console.WriteLine("+==========================================================+");
+                    Console.WriteLine("╚══════════════════════════════════════════════════════════╝");
                     Console.ResetColor();
                     Console.ForegroundColor = ConsoleColor.Green;
                     Console.Write("  Select field to edit: ");
@@ -3722,7 +3717,7 @@ namespace Cornerstone
             private void ShowDriverListEnd()
             {
                 Console.ForegroundColor = ConsoleColor.Cyan;
-                Console.WriteLine("╚════════════════════════════════════════════════════════╝");
+                Console.WriteLine("╚══════════════════════════════════════════════════════════╝");
                 Console.ResetColor();
             }
 
