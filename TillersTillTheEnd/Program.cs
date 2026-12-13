@@ -4948,6 +4948,7 @@ namespace Cornerstone
             private DateTime transactionDate;
 
             private const decimal BaseFee = 100m;
+            private const decimal ReferenceWeight = 100m;
 
             public Transaction(int transactionID, int orderID, decimal productAmount, decimal orderWeight)
             {
